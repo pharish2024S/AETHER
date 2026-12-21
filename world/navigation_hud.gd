@@ -1,0 +1,38 @@
+extends Label
+class_name AetherNavigationHUD
+
+const Navigation = preload("res://world/navigation_controller.gd")
+var controller: AetherNavigationController
+var diagnostics_visible := false
+
+func setup(navigation_controller: AetherNavigationController) -> void:
+    controller = navigation_controller
+    position = Vector2(35, 92)
+    size = Vector2(570, 300)
+    add_theme_color_override("font_color", Color("adbed3"))
+    add_theme_font_size_override("font_size", 13)
+    mouse_filter = Control.MOUSE_FILTER_IGNORE
+    refresh()
+
+func refresh() -> void:
+    if controller == null:
+        return
+    var mode_name := "FREE FLIGHT" if controller.mode == Navigation.Mode.FREE else "ORBIT"
+    text = "NAV  %s   %s\nSELECTED  %s   /   NEAREST  %s\nSURFACE DISTANCE  %s" % [
+        mode_name, Navigation.format_speed(controller.current_speed_km_s),
+        Navigation.format_speed(controller.selected_speed_km_s), controller.nearest_name,
+        Navigation.format_distance(controller.nearest_surface_distance_km)]
+    if diagnostics_visible:
+        var rendered: Vector3 = controller.camera.position if controller.camera != null else Vector3.ZERO
+        var projection := "PERSPECTIVE" if controller.camera != null and controller.camera.projection == Camera3D.PROJECTION_PERSPECTIVE else "ORTHOGRAPHIC"
+        text += "\n\n[F3 DIAGNOSTICS]\nAUTH km  %.3f, %.3f, %.3f\nRENDER  %.4f, %.4f, %.4f\nTARGET  %s  center %s  surface %s\nVELOCITY  %s   Δframe %.3f km\n%s  scale %.3f km/u   FPS %.1f" % [
+            controller.position_km.x, controller.position_km.y, controller.position_km.z,
+            rendered.x, rendered.y, rendered.z, controller.target_name,
+            Navigation.format_distance(controller.target_center_distance_km),
+            Navigation.format_distance(controller.target_surface_distance_km),
+            Navigation.format_speed(controller.current_speed_km_s), controller.last_displacement_km,
+            projection, controller.render_scale_km, controller.last_frame_fps]
+
+func toggle_diagnostics() -> void:
+    diagnostics_visible = not diagnostics_visible
+    refresh()

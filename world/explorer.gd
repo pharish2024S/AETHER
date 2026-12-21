@@ -5,6 +5,11 @@ const Scout = preload("res://atlas/scout.gd")
 const HUD = preload("res://world/hud.gd")
 const SPEEDS := [0.00025, 0.001, 0.005, 0.02, 0.10, 0.5]
 const SolarView = preload("res://world/solar_view.gd")
+const Simulation = preload("res://world/simulation.gd")
+const NavigationController = preload("res://world/navigation_controller.gd")
+const NavigationHUD = preload("res://world/navigation_hud.gd")
+const NavigationSettings = preload("res://world/navigation_settings.gd")
+const Coordinates = preload("res://world/precision.gd")
 var earth_mode := false
 var solar: SolarView
 var sun := DirectionalLight3D.new()
@@ -20,6 +25,10 @@ var moons: Array[MeshInstance3D] = []
 var ui := HUD.new()
 var report: Dictionary
 var replay: Dictionary = {}
+var simulation := Simulation.new()
+var navigation := NavigationController.new()
+var navigation_hud := NavigationHUD.new()
+var navigation_settings := NavigationSettings.new()
 
 func _ready() -> void:
     var sky := Sky.new()
@@ -49,6 +58,12 @@ func _ready() -> void:
     layer.add_child(ui)
     ui.setup(self)
     observe()
+    navigation.configure(camera, System.RADIUS_KM, camera.position, _jovian_navigation_bodies())
+    layer.add_child(navigation_hud)
+    navigation_hud.setup(navigation)
+    layer.add_child(navigation_settings)
+    navigation_settings.setup(navigation)
+    navigation_settings.visible = false
     update_bodies()
     search()
 
@@ -74,34 +89,59 @@ func search() -> void:
     ui.show_report(report, Scout.save(report))
 
 func observe() -> void:
+    if navigation.mode == NavigationController.Mode.FREE:
+        navigation.exit_free()
     watching = true
     camera.set_orthogonal(4.25, 0.01, 350)
     camera.position = Vector3(0,0,40)
     camera.rotation = Vector3.ZERO
+    if navigation.camera == camera:
+        navigation.sync_from_camera()
 
 func enter_flight() -> void:
-    if watching:
-        camera.position.z = maxf(1.2, camera.size * 0.5 / tan(deg_to_rad(28.0)))
-        camera.set_perspective(56, 0.003, 350)
+    if navigation.camera != camera:
+        navigation.configure(camera, System.RADIUS_KM, camera.position, _jovian_navigation_bodies())
+    # The observer camera is orthographic and currently looks at Jupiter's
+    # origin. Convert its apparent framing to a perspective distance before
+    # changing projection; preserving the old 40-radius position made Jupiter
+    # appear as a tiny dot after pressing F.
+    var viewport_size := camera.get_viewport().get_visible_rect().size
+    var aspect: float = viewport_size.x / maxf(viewport_size.y, 1.0)
+    var view_direction := -camera.global_transform.basis.z
+    var perspective_distance := navigation.perspective_distance_for_orthographic(
+        camera.size, 56.0, aspect)
+    camera.position = planet.position - view_direction * perspective_distance
+    camera.set_perspective(56, 0.003, 350)
+    navigation.sync_from_camera()
+    navigation.set_target_body(0)
+    navigation.enter_free()
     watching = false
     replay = {}
 
+func exit_flight() -> void:
+    navigation.exit_free()
+    watching = true
+    camera.set_orthogonal(4.25, 0.01, 350)
+
 func toggle_view() -> void:
+    if earth_mode:
+        solar.toggle_free_flight()
+        return
     if watching:
         enter_flight()
     else:
-        observe()
+        exit_flight()
 
 func focus(index: int) -> void:
     enter_flight()
     camera.rotation = Vector3.ZERO
     if index == 0:
         camera.position = Vector3(0,0,3.2)
-        fly_speed = 2.0
+        navigation.sync_from_camera()
     else:
         paused = true
         camera.position = moons[index-1].position + Vector3(0,0,0.097)
-        fly_speed = 0.06
+        navigation.sync_from_camera()
 
 func jump(index: int) -> void:
     if index >= report.events.size():
@@ -140,9 +180,13 @@ func change_rate(steps: int) -> void:
     rate = clampi(rate + steps, 0, SPEEDS.size()-1)
 
 func update_bodies() -> void:
+    # The unified scientific model advances with the shared clock even while
+    # legacy views continue to use their original deterministic fixtures.
+    simulation.set_time(day * Simulation.SECONDS_PER_DAY)
     planet.rotation.y = fmod(day * TAU / 0.41354, TAU)
     for i in moons.size():
         moons[i].position = System.position_at(i, day)
+        navigation.update_body_position_scene(i + 1, moons[i].position)
 
 func toggle_system() -> void:
     earth_mode = not earth_mode
@@ -160,17 +204,20 @@ func toggle_system() -> void:
     solar.panel.visible = earth_mode
     solar.stop_day = -1
     if earth_mode:
+        solar.configure_navigation()
         solar.camera.current = true
         solar.sync()
     else:
         camera.current = true
         observe()
+        navigation.configure(camera, System.RADIUS_KM, camera.position, _jovian_navigation_bodies())
         update_bodies()
         search()
 
 func _process(delta: float) -> void:
     if earth_mode:
         solar.tick(delta)
+        navigation_hud.refresh()
         return
     if not paused:
         day += SPEEDS[rate] * delta
@@ -178,22 +225,30 @@ func _process(delta: float) -> void:
             day = replay.end
             paused = true
         update_bodies()
-    var move := Vector3(
-        int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),
-        int(Input.is_key_pressed(KEY_E))-int(Input.is_key_pressed(KEY_Q)),
-        int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
-    if not move.is_zero_approx():
-        enter_flight()
-        var fast := 5.0 if Input.is_key_pressed(KEY_SHIFT) else 1.0
-        camera.position += camera.basis * move.normalized() * delta * fly_speed * fast
+    if navigation.mode == NavigationController.Mode.FREE:
+        var move := Vector3(
+            int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),
+            int(Input.is_key_pressed(KEY_E))-int(Input.is_key_pressed(KEY_Q)),
+            int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
+        navigation.tick(delta, move)
+        fly_speed = navigation.current_speed_km_s / System.RADIUS_KM
     ui.refresh()
+    navigation_hud.refresh()
 
 func _unhandled_input(event: InputEvent) -> void:
     if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_T:
         toggle_system()
         return
+    if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F3:
+        navigation_hud.toggle_diagnostics()
+        return
+    if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F4:
+        navigation_settings.toggle_panel()
+        return
     if earth_mode:
         solar.handle(event)
+        return
+    if navigation.mode == NavigationController.Mode.FREE and navigation.handle_event(event):
         return
     if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_RIGHT:
         enter_flight()
@@ -212,10 +267,21 @@ func _unhandled_input(event: InputEvent) -> void:
             KEY_F: toggle_view()
             KEY_O: observe()
             KEY_R: search()
-            KEY_H: ui.visible = not ui.visible
+            KEY_H: ui.visible = not ui.visible; navigation_hud.visible = ui.visible
             KEY_HOME: home()
             KEY_BRACKETLEFT: change_rate(-1)
             KEY_BRACKETRIGHT: change_rate(1)
             KEY_1, KEY_2, KEY_3: jump(event.keycode - KEY_1)
             KEY_P: play_event()
             KEY_ESCAPE: ui.visible = true; observe()
+
+func _jovian_navigation_bodies() -> Array[Dictionary]:
+    var result: Array[Dictionary] = []
+    result.append({"name": "Jupiter", "position_km": Coordinates.Coordinate.new(),
+        "radius_km": System.RADIUS_KM})
+    for moon in System.MOONS:
+        var scene_position: Vector3 = System.position_at(result.size() - 1, day)
+        result.append({"name": moon.name, "position_km": Coordinates.Coordinate.new(
+            scene_position.x * System.RADIUS_KM, scene_position.y * System.RADIUS_KM,
+            scene_position.z * System.RADIUS_KM), "radius_km": moon.radius})
+    return result

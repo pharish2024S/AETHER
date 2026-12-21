@@ -1,0 +1,141 @@
+extends PanelContainer
+class_name AetherNavigationSettings
+
+const Navigation = preload("res://world/navigation_controller.gd")
+const SETTINGS_PATH := "user://aether_navigation.cfg"
+
+var controller: AetherNavigationController
+var auto_speed_toggle: CheckButton
+var _settings: Dictionary = {}
+var _sliders: Dictionary = {}
+var _value_labels: Dictionary = {}
+
+const DEFAULTS := {
+    "movement_speed_multiplier": 1.0,
+    "lateral_speed_multiplier": 0.5,
+    "acceleration_seconds": 0.15,
+    "deceleration_seconds": 0.12,
+    "mouse_sensitivity": 0.0025,
+    "scroll_sensitivity": 1.0,
+    "auto_speed_enabled": true
+}
+
+func setup(navigation_controller: AetherNavigationController) -> void:
+    controller = navigation_controller
+    position = Vector2(610, 92)
+    custom_minimum_size = Vector2(360, 0)
+    _settings = _load_settings()
+    controller.apply_settings(_settings)
+    controller.auto_speed_enabled = bool(_settings.get("auto_speed_enabled", true))
+    _build_interface()
+
+func _build_interface() -> void:
+    var margin := MarginContainer.new()
+    margin.add_theme_constant_override("margin_left", 12)
+    margin.add_theme_constant_override("margin_right", 12)
+    margin.add_theme_constant_override("margin_top", 10)
+    margin.add_theme_constant_override("margin_bottom", 10)
+    add_child(margin)
+
+    var column := VBoxContainer.new()
+    column.add_theme_constant_override("separation", 6)
+    margin.add_child(column)
+
+    var title := Label.new()
+    title.text = "CAMERA SETTINGS  [F4]"
+    title.add_theme_font_size_override("font_size", 15)
+    column.add_child(title)
+
+    _add_slider(column, "Movement speed multiplier", "movement_speed_multiplier",
+        0.1, 10.0, 0.1, 2)
+    _add_slider(column, "Lateral / vertical multiplier", "lateral_speed_multiplier",
+        0.1, 1.0, 0.05, 2)
+    _add_slider(column, "Acceleration time (s)", "acceleration_seconds",
+        0.02, 1.0, 0.01, 3)
+    _add_slider(column, "Deceleration time (s)", "deceleration_seconds",
+        0.02, 1.0, 0.01, 3)
+    _add_slider(column, "Mouse sensitivity", "mouse_sensitivity",
+        0.0005, 0.01, 0.0005, 4)
+    _add_slider(column, "Scroll sensitivity (x2 steps)", "scroll_sensitivity",
+        0.5, 2.0, 0.1, 2)
+
+    auto_speed_toggle = CheckButton.new()
+    auto_speed_toggle.text = "Automatic proximity speed"
+    auto_speed_toggle.button_pressed = bool(_settings.get("auto_speed_enabled", true))
+    auto_speed_toggle.toggled.connect(_on_auto_speed_toggled)
+    column.add_child(auto_speed_toggle)
+
+    var reset := Button.new()
+    reset.text = "Reset to defaults"
+    reset.pressed.connect(_reset_defaults)
+    column.add_child(reset)
+
+func _add_slider(parent: VBoxContainer, label_text: String, key: String,
+        minimum: float, maximum: float, step: float, decimals: int) -> void:
+    var row := HBoxContainer.new()
+    parent.add_child(row)
+    var label := Label.new()
+    label.text = label_text
+    label.custom_minimum_size = Vector2(178, 0)
+    row.add_child(label)
+    var slider := HSlider.new()
+    slider.min_value = minimum
+    slider.max_value = maximum
+    slider.step = step
+    slider.value = clampf(float(_settings.get(key, DEFAULTS[key])), minimum, maximum)
+    slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    slider.value_changed.connect(_on_slider_changed.bind(key, decimals))
+    row.add_child(slider)
+    var value_label := Label.new()
+    value_label.custom_minimum_size = Vector2(52, 0)
+    value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+    row.add_child(value_label)
+    _sliders[key] = slider
+    _value_labels[key] = value_label
+    _set_value_label(key, slider.value, decimals)
+
+func _on_slider_changed(value: float, key: String, decimals: int) -> void:
+    _settings[key] = value
+    _set_value_label(key, value, decimals)
+    controller.apply_settings(_settings)
+    _save_settings()
+
+func _on_auto_speed_toggled(enabled: bool) -> void:
+    _settings["auto_speed_enabled"] = enabled
+    controller.set_auto_speed_enabled(enabled)
+    _save_settings()
+
+func _set_value_label(key: String, value: float, decimals: int) -> void:
+    if not _value_labels.has(key):
+        return
+    _value_labels[key].text = ("%." + str(decimals) + "f") % value
+
+func _reset_defaults() -> void:
+    _settings = DEFAULTS.duplicate()
+    for key in _sliders:
+        _sliders[key].value = float(_settings[key])
+    auto_speed_toggle.button_pressed = true
+    controller.apply_settings(_settings)
+    controller.set_auto_speed_enabled(true)
+    _save_settings()
+
+func _load_settings() -> Dictionary:
+    var result: Dictionary = DEFAULTS.duplicate()
+    var config := ConfigFile.new()
+    if config.load(SETTINGS_PATH) == OK:
+        for key in DEFAULTS:
+            result[key] = config.get_value("navigation", key, DEFAULTS[key])
+    return result
+
+func _save_settings() -> void:
+    var config := ConfigFile.new()
+    for key in _settings:
+        config.set_value("navigation", key, _settings[key])
+    config.save(SETTINGS_PATH)
+
+func toggle_panel() -> void:
+    visible = not visible
+    if visible:
+        Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+    elif controller != null and controller.mode == Navigation.Mode.FREE:
+        Input.mouse_mode = Input.MOUSE_MODE_CAPTURED

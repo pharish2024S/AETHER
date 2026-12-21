@@ -50,7 +50,46 @@ The Sun direction follows a circular yearly model. The Moon orbits in the same p
 | Hide or show interface | H |
 | Reset timeline and run the initial mission | Home |
 
+## Universal free flight
+
+Phase 3B.1 uses one physical-unit navigation controller in both environments.
+Press **F** to toggle orbit/free flight. In free flight, **W/S** move forward
+and backward, **A/D** strafe, **Q/E** descend and ascend, and the captured mouse
+looks around. The mouse wheel changes the selected speed exponentially. **Shift**
+provides a temporary 10x boost, **Ctrl** enables precision movement, **X**
+stops immediately, **Escape** releases the mouse, and **H** toggles the HUD.
+Press **F4** to open the collapsible camera settings panel. Its sliders apply
+immediately and are persisted in `user://aether_navigation.cfg`.
+
+The navigation readout shows current and selected speed, camera mode, nearest
+cataloged body, and surface distance. Speed is stored in km/s and spans 1 m/s
+through 1000c; display units switch between m/s, km/s, and c. Distances switch
+between km and AU. Navigation uses real elapsed frame time and remains active
+while the scientific simulation clock is paused or time-accelerated.
+Default forward speed is 100% of selected speed; lateral and vertical movement
+are 50%, with 0.15-second acceleration and 0.12-second deceleration.
+
+Press **F3** for an optional diagnostic overlay containing authoritative and
+rendered positions, target distances, velocity, frame displacement, projection,
+render scale and FPS. Headless tests cover the transition math; use the manual
+interactive check below for visual behavior.
+
 The observer looks down the positive Z axis toward Jupiter. The camera uses parallel lines of sight to make the visual transit geometry match the search. Switching to perspective flight moves the eye closer to Jupiter. You can fly through objects. Press O to recover.
+
+### Manual navigation check
+
+1. Run the project in Godot 4.8 with the Compatibility renderer.
+2. In Jupiter observer view, press **F**. Jupiter should retain its apparent
+   size and screen position instead of becoming a distant point.
+3. Hold **W** for several seconds, then pause with **Space** and continue
+   holding **W**; navigation should remain active while simulation time is
+   paused.
+4. Use the mouse wheel, **Shift**, **Ctrl**, and **X** to verify speed control
+   and emergency stopping. Press **F3** and confirm the diagnostic values move.
+5. Press **T**, select Earth, Moon or Sun, and repeat. Press **F** to return to
+   orbit mode and verify there is no unexpected target jump.
+6. Press **Escape** to release mouse capture. Headless tests do not replace
+   this interactive visual verification.
 
 ## Inside ATLAS
 
@@ -60,6 +99,29 @@ The observer looks down the positive Z axis toward Jupiter. The camera uses para
 4. The screen shows up to three results. Each scan replaces the local `user://latest_scan.json` report. Replays use the same position calculations as the search. Ranking scores express viewing preferences, not probabilities.
 
 This is a bounded, rule-based search. It runs once on launch and when requested. There is no persistent scheduler or language model. The optional command below runs the same mission without graphics and then exits.
+
+## Phase 3A architecture
+
+The project now includes a centralized catalog and unified scientific
+simulation in `world/celestial_catalog.gd`, `world/orbital_math.gd`,
+`world/precision.gd`, and `world/simulation.gd`. The catalog contains the
+current eight bodies, parent relationships, physical data, orbital elements,
+textures, and provenance/approximation metadata. Canonical simulation units
+are kilometres and seconds. Keplerian positions are calculated in scalar
+double precision and converted to camera-relative `Vector3` values only at
+the rendering boundary.
+
+The initial conditions are explicitly synthetic. The legacy Jovian ATLAS and
+Earth/Moon phase fixtures remain unchanged for regression compatibility and
+must not be interpreted as real astronomical event predictions. See
+[`docs/architecture.md`](docs/architecture.md) for the data contract,
+coordinate strategy, assumptions, limitations, and Phase 3B extension points.
+
+Phase 3A also defines offline-safe `LIVE`, `HISTORICAL`, and `SANDBOX` mode
+contracts. UTC epochs, freshness, provenance categories, independent physical
+and visual providers, asynchronous retrieval callbacks, local cache fallback,
+and replaceable texture layers are established in `world/`. No network
+integration is enabled yet; the application remains fully offline.
 
 ## Optional developer commands
 

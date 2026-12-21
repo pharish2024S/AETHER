@@ -16,6 +16,8 @@ var summary: Label
 var status: Label
 var replay_button: Button
 var active: Label
+var body_label: Label
+var body_info: Label
 var flight: Label
 var instructions: Label
 var map_labels: Array[Label] = []
@@ -75,12 +77,16 @@ func setup(sim) -> void:
     button_at(505,20,190,43,"Earth and Moon    T",app.toggle_system)
     label_at(890,32,"SIMULATED ORBITS    /    NO REAL DATES",13,GOLD)
     label_at(35,118,"DESTINATIONS",13,MINT)
-    label_at(35,148,"Jupiter",34)
-    label_at(35,200,"Equatorial radius   71,492 km",14,SOFT)
+    body_label = label_at(35,148,"Jupiter",34)
+    body_info = label_at(35,200,"Equatorial radius   71,492 km",14,SOFT)
     var names := ["Jupiter", "Io", "Europa", "Ganymede", "Callisto"]
     for i in names.size():
-        var b := button_at(35,250+i*48,174,39,"Fly to   " + names[i],app.focus.bind(i))
+        var b := button_at(35,250+i*48,174,39,"Fly to   " + names[i],app.travel_focus.bind(i))
         b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+    label_at(35,484,"INTERPLANETARY",11,SOFT)
+    button_at(35,500,54,25,"Sun",app.travel_destination.bind("sun"))
+    button_at(95,500,54,25,"Earth",app.travel_destination.bind("earth"))
+    button_at(155,500,54,25,"Moon",app.travel_destination.bind("moon"))
     label_at(35,527,"CAMERA",13,MINT)
     flight = label_at(35,555,"",15)
     mode_button = button_at(35,589,174,39,"Free flight   F",app.toggle_view)
@@ -135,6 +141,22 @@ func refresh() -> void:
     replay_button.visible = not app.replay.is_empty()
     active.text = "Select a match in ATLAS" if app.replay.is_empty() else app.replay.pair + "    /    " + System.stamp(app.replay.time)
     instructions.text = "1 – 3   Inspect match      /      Wheel   Zoom      /      Space   Pause      /      H   Hide controls      /      Home   Reset" if app.watching else "WASD   Fly      /      Q E   Down, up      /      Right drag   Look      /      Wheel   Speed      /      O   Observer"
+    body_label.text = "Jupiter"
+    body_info.text = "Equatorial radius   71,492 km"
+    if app.unified_rendering_active:
+        active.text = ""
+        body_label.text = app.navigation.target_name
+        body_info.text = "Selected destination"
+        mode_button.text = "Free flight   F" if app.watching else "Hold view   F"
+        if app.watching:
+            flight.text = "View held"
+            instructions.text = "F   Free flight      /      O   Jupiter observer      /      Space   Pause      /      H   Hide controls"
+        if app.travel.is_traveling():
+            flight.text = "Travelling"
+            instructions.text = "X   Stop      /      F   Take control      /      O   Jupiter observer"
+        elif app.watching and app.travel.progress >= 1.0:
+            flight.text = "Orbit camera"
+            instructions.text = "Right drag   Orbit      /      Wheel   Zoom      /      F   Free flight      /      O   Jupiter observer"
     queue_redraw()
 
 func _draw() -> void:
@@ -144,7 +166,7 @@ func _draw() -> void:
     for i in map_labels.size():
         var tag := map_labels[i]
         tag.visible = false
-        if not app.watching:
+        if not app.watching or app.unified_rendering_active:
             continue
         var p: Vector3 = app.moons[i].position
         if p.z < 0 and absf(p.x)<1:

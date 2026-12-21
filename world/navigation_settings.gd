@@ -5,6 +5,7 @@ const Navigation = preload("res://world/navigation_controller.gd")
 const SETTINGS_PATH := "user://aether_navigation.cfg"
 
 var controller: AetherNavigationController
+var travel_controller
 var auto_speed_toggle: CheckButton
 var _settings: Dictionary = {}
 var _sliders: Dictionary = {}
@@ -17,16 +18,20 @@ const DEFAULTS := {
     "deceleration_seconds": 0.12,
     "mouse_sensitivity": 0.0025,
     "scroll_sensitivity": 1.0,
+    "travel_minimum_seconds": 2.0,
+    "travel_maximum_seconds": 30.0,
     "auto_speed_enabled": true
 }
 
-func setup(navigation_controller: AetherNavigationController) -> void:
+func setup(navigation_controller: AetherNavigationController, cinematic_travel = null) -> void:
     controller = navigation_controller
+    travel_controller = cinematic_travel
     position = Vector2(610, 92)
     custom_minimum_size = Vector2(360, 0)
     _settings = _load_settings()
     controller.apply_settings(_settings)
     controller.auto_speed_enabled = bool(_settings.get("auto_speed_enabled", true))
+    _apply_travel_settings()
     _build_interface()
 
 func _build_interface() -> void:
@@ -58,6 +63,10 @@ func _build_interface() -> void:
         0.0005, 0.01, 0.0005, 4)
     _add_slider(column, "Scroll sensitivity (x2 steps)", "scroll_sensitivity",
         0.5, 2.0, 0.1, 2)
+    _add_slider(column, "Minimum travel duration (s)", "travel_minimum_seconds",
+        1.0, 10.0, 0.5, 1)
+    _add_slider(column, "Maximum travel duration (s)", "travel_maximum_seconds",
+        10.0, 120.0, 1.0, 0)
 
     auto_speed_toggle = CheckButton.new()
     auto_speed_toggle.text = "Automatic proximity speed"
@@ -98,6 +107,7 @@ func _on_slider_changed(value: float, key: String, decimals: int) -> void:
     _settings[key] = value
     _set_value_label(key, value, decimals)
     controller.apply_settings(_settings)
+    _apply_travel_settings()
     _save_settings()
 
 func _on_auto_speed_toggled(enabled: bool) -> void:
@@ -117,7 +127,17 @@ func _reset_defaults() -> void:
     auto_speed_toggle.button_pressed = true
     controller.apply_settings(_settings)
     controller.set_auto_speed_enabled(true)
+    _apply_travel_settings()
     _save_settings()
+
+func _apply_travel_settings() -> void:
+    if travel_controller == null:
+        return
+    travel_controller.minimum_duration_seconds = float(_settings.get(
+        "travel_minimum_seconds", travel_controller.minimum_duration_seconds))
+    travel_controller.maximum_duration_seconds = maxf(float(_settings.get(
+        "travel_maximum_seconds", travel_controller.maximum_duration_seconds)),
+        travel_controller.minimum_duration_seconds)
 
 func _load_settings() -> Dictionary:
     var result: Dictionary = DEFAULTS.duplicate()

@@ -74,6 +74,41 @@ rendered positions, target distances, velocity, frame displacement, projection,
 render scale and FPS. Headless tests cover the transition math; use the manual
 interactive check below for visual behavior.
 
+## Cinematic interplanetary travel
+
+Phase 3B.2 adds a continuous, camera-relative travel layer for all eight
+cataloged bodies. The **Sun**, **Earth**, and **Moon** selectors are beside the
+existing Jovian destination buttons; choose a body and press **G**, double-click,
+or use its destination button. Travel follows the simulated heliocentric
+positions, including moving destinations, and settles at a radius/FOV-derived
+viewing distance. **X** cancels travel, while **WASD/QE** interrupt it and return
+control to free flight. Travel is independent of the simulation clock, so it
+continues while the clock is paused.
+
+The travel duration is logarithmically scaled from physical distance and can be
+adjusted in the **F4** panel. The panel's travel settings apply immediately;
+free-flight sensitivity, acceleration, deceleration, and speed controls are
+preserved. The progress HUD reports destination, remaining distance, speed, and
+ETA. The existing **T** Earth/Moon view remains as a compatibility route for
+the original lunar-phase interface; it is not required for interplanetary
+travel.
+
+### Manual cinematic travel check
+
+1. Start in the Jupiter observer view and press **Fly to Io**. Confirm that the
+   camera moves continuously and that Io grows into the arrival view without a
+   teleport or fade.
+2. Select **Earth**, press **G**, and watch the progress HUD. Repeat with **Sun**
+   and **Moon**. Pause the simulation with **Space** during a trip; travel should
+   continue while the orbital clock remains paused.
+3. Press **X** during travel and verify the camera stops. Press **W**, **A**, or
+   **D** to interrupt travel and resume manual flight.
+4. Use **F4** to change travel duration limits and free-flight controls while
+   the application is running. Changes should take effect immediately.
+5. Judge cinematic smoothness, apparent growth, arrival angle, clipping, and
+   collision avoidance interactively. Headless tests verify continuity and
+   numerical behavior but cannot verify visual quality.
+
 The observer looks down the positive Z axis toward Jupiter. The camera uses parallel lines of sight to make the visual transit geometry match the search. Switching to perspective flight moves the eye closer to Jupiter. You can fly through objects. Press O to recover.
 
 ### Manual navigation check

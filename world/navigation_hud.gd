@@ -7,8 +7,10 @@ var diagnostics_visible := false
 
 func setup(navigation_controller: AetherNavigationController) -> void:
     controller = navigation_controller
-    position = Vector2(35, 92)
-    size = Vector2(570, 300)
+    # Keep the normal telemetry strip out of the destination and orbit panels.
+    # F3 diagnostics intentionally expand below this compact baseline.
+    position = Vector2(252, 87)
+    size = Vector2(650, 24)
     add_theme_color_override("font_color", Color("adbed3"))
     add_theme_font_size_override("font_size", 13)
     mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -17,9 +19,8 @@ func setup(navigation_controller: AetherNavigationController) -> void:
 func refresh() -> void:
     if controller == null:
         return
-    var mode_name := "FREE FLIGHT" if controller.mode == Navigation.Mode.FREE else "ORBIT"
-    text = "NAV  %s   %s\nSELECTED  %s   /   NEAREST  %s\nSURFACE DISTANCE  %s" % [
-        mode_name, Navigation.format_speed(controller.current_speed_km_s),
+    text = "Speed %s    /    Set %s    /    %s  +%s" % [
+        Navigation.format_speed(controller.current_speed_km_s),
         Navigation.format_speed(controller.selected_speed_km_s), controller.nearest_name,
         Navigation.format_distance(controller.nearest_surface_distance_km)]
     if diagnostics_visible:

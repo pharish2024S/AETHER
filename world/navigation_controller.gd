@@ -62,8 +62,17 @@ func configure(target_camera: Camera3D, scale_km: float, scene_position: Vector3
     _update_target_metrics()
     _update_nearest_body()
 
+func configure_frame(target_camera: Camera3D, scale_km: float, scene_position: Vector3,
+        origin_km: Coordinates.Coordinate, body_data: Array[Dictionary]) -> void:
+    configure(target_camera, scale_km, scene_position, body_data)
+    render_origin_km = Coordinates.Coordinate.new(origin_km.x, origin_km.y, origin_km.z)
+    position_km = scene_to_coordinate(scene_position)
+    _update_target_metrics()
+    _update_nearest_body()
+
 func update_bodies(body_data: Array[Dictionary]) -> void:
     _bodies = body_data
+    _update_target_metrics()
     _update_nearest_body()
 
 func set_target_body(index: int) -> void:
@@ -107,13 +116,9 @@ func apply_settings(settings: Dictionary) -> void:
 func update_body_position_scene(index: int, scene_position: Vector3) -> void:
     if index < 0 or index >= _bodies.size():
         return
-    var body_position: Coordinates.Coordinate = _bodies[index].get("position_km")
-    if body_position == null:
-        body_position = Coordinates.Coordinate.new()
-        _bodies[index]["position_km"] = body_position
-    body_position.x = scene_position.x * render_scale_km
-    body_position.y = scene_position.y * render_scale_km
-    body_position.z = scene_position.z * render_scale_km
+    _bodies[index]["position_km"] = scene_to_coordinate(scene_position)
+    if index == target_body_index:
+        _update_target_metrics()
     _update_nearest_body()
 
 func enter_free() -> void:
@@ -139,19 +144,34 @@ func toggle_mode() -> void:
     else:
         enter_free()
 
+# Inverse of coordinate_to_scene(). Only the displacement is a Vector3.
+# Keep the large heliocentric offset in double-precision scalars.
+func scene_to_coordinate(local: Vector3) -> Coordinates.Coordinate:
+    return Coordinates.Coordinate.new(
+        render_origin_km.x + local.x * render_scale_km,
+        render_origin_km.y + local.y * render_scale_km,
+        render_origin_km.z + local.z * render_scale_km)
+
 func sync_from_camera() -> void:
     if camera == null:
         return
-    position_km = Coordinates.Coordinate.new(camera.position.x * render_scale_km,
-        camera.position.y * render_scale_km, camera.position.z * render_scale_km)
+    position_km = scene_to_coordinate(camera.position)
+    _update_target_metrics()
     _update_nearest_body()
 
 func sync_to_camera() -> void:
-    if camera == null:
-        return
-    var local_position: Coordinates.Coordinate = position_km.subtract(render_origin_km)
-    camera.position = Vector3(local_position.x / render_scale_km,
-        local_position.y / render_scale_km, local_position.z / render_scale_km)
+    if camera != null:
+        camera.position = coordinate_to_scene(position_km)
+
+func coordinate_to_scene(coordinate: Coordinates.Coordinate) -> Vector3:
+    var local_position: Coordinates.Coordinate = coordinate.subtract(render_origin_km)
+    return Vector3(local_position.x / render_scale_km, local_position.y / render_scale_km,
+        local_position.z / render_scale_km)
+
+func set_render_frame(origin: Coordinates.Coordinate, scale_km: float) -> void:
+    render_origin_km = Coordinates.Coordinate.new(origin.x, origin.y, origin.z)
+    render_scale_km = maxf(scale_km, 1e-12)
+    sync_to_camera()
 
 func tick(delta: float, movement: Vector3) -> void:
     if mode != Mode.FREE or camera == null or delta <= 0.0:

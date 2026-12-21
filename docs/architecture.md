@@ -137,6 +137,48 @@ Manual verification is required for mouse capture, visual smoothness, clipping,
 and high-speed scene behavior. Headless tests verify the numerical controller
 and mode wiring but cannot visually validate interactive camera feel.
 
+## Phase 3B.2 continuous rendering and travel
+
+`world/travel_controller.gd` is a separate stateful navigation service. It
+receives a destination provider and a body provider rather than owning catalog
+data or fetching external data. Each frame it samples the current destination
+position from the simulation, evaluates a quadratic route with a collision
+clearance detour when a cataloged body intersects the direct segment, and
+updates the authoritative double-precision camera position. A smoothstep time
+parameter provides eased departure and arrival; camera orientation is blended
+with quaternion slerp toward the moving destination.
+
+Arrival distance is derived from the destination radius and vertical FOV:
+
+`distance = radius / (0.65 * tan(vertical_fov / 2))`
+
+with a minimum 1.15-radius safety distance. Default travel duration is
+`4 + 1.15 * log10(distance / 384,400 km)` seconds, clamped to 2--30 seconds.
+These values are presentation defaults, not scientific measurements.
+
+`world/explorer.gd` creates one camera-relative mesh set for all eight catalog
+bodies. The navigation controller keeps the camera and body positions in
+kilometres as scalar coordinates, then changes the render origin and scale as
+travel progresses. Only local positions are sent to Godot `Vector3` scene
+nodes, avoiding large absolute transforms and reducing precision jitter. Body
+textures are loaded once when the unified mesh set is created; travel does not
+reload them.
+
+The former Earth/Moon panel remains available through `T` because it carries
+the established lunar-phase and interface behavior. It is a compatibility
+adapter, while the destination controls and travel HUD use the continuous
+heliocentric renderer and do not require switching environments. A future
+renderer can replace this mesh adapter with a shared body registry and more
+advanced LOD/billboard policy without changing `TravelController` or the
+scientific simulation.
+
+Travel deliberately uses the real simulation positions and never changes FOV
+to fake movement. It does not perform network I/O, and it continues during a
+paused scientific clock because its tick is driven by real frame delta. The
+current collision response is a single quadratic detour around the first
+intersected body; multi-body trajectory planning, gravity assists, occlusion
+analysis, and physically constrained spacecraft flight are future extensions.
+
 ## Limitations and extension points
 
 - The model is Keplerian and two-body; it omits perturbations, n-body gravity,

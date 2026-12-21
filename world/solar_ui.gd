@@ -14,7 +14,7 @@ func setup(sim) -> void:
     label_at(192,33,"02    /    EARTH & MOON",14,SOFT)
     button_at(505,20,190,43,"Jupiter system    T",app.app.toggle_system)
     label_at(890,32,"SIMULATED ORBITS    /    NO REAL DATES",13,GOLD)
-    label_at(35,119,"ORBIT CAMERA",13,MINT)
+    flight = label_at(35,119,"ORBIT CAMERA",13,MINT)
     body_name = label_at(35,145,"Earth",34)
     note = label_at(35,197,"",15,SOFT)
     for i in 3:
@@ -39,9 +39,13 @@ func setup(sim) -> void:
     button_at(620,650,49,40,"]",app.rate_change.bind(1))
     speed_label = label_at(687,660,"",15,MINT)
     button_at(828,650,102,40,"Reset",app.reset)
-    label_at(200,716,"Right drag   Orbit      /      Wheel   Zoom      /      Esc   Recenter      /      Space   Pause      /      H   Hide      /      T   Switch",14,SOFT)
+    instructions = label_at(200,716,"Right drag   Orbit      /      Wheel   Zoom      /      Esc   Recenter      /      Space   Pause      /      H   Hide      /      T   Switch",14,SOFT)
 
 func refresh() -> void:
+    var nav = app.app.navigation
+    var free: bool = nav.camera == app.camera and nav.mode == nav.Mode.FREE
+    flight.text = "FREE FLIGHT" if free else "ORBIT CAMERA"
+    instructions.text = "WASD   Fly     /     Wheel   Speed     /     Esc   Release mouse     /     F   Orbit     /     1-3   Destinations" if free else "Right drag   Orbit     /     Wheel   Zoom     /     F   Fly     /     Space   Pause     /     H   Hide     /     T   Switch"
     var t: float = app.app.day
     body_name.text = Model.NAMES[app.target]
     note.text = ["Sidereal day   23 h 56 m","Orbit   27.32 days","Illustrated surface"][app.target]

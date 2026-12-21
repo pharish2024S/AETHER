@@ -5,6 +5,14 @@ const Scout = preload("res://atlas/scout.gd")
 const HUD = preload("res://world/hud.gd")
 const SPEEDS := [0.00025, 0.001, 0.005, 0.02, 0.10, 0.5]
 const SolarView = preload("res://world/solar_view.gd")
+const Simulation = preload("res://world/simulation.gd")
+const NavigationController = preload("res://world/navigation_controller.gd")
+const NavigationHUD = preload("res://world/navigation_hud.gd")
+const NavigationSettings = preload("res://world/navigation_settings.gd")
+const TravelController = preload("res://world/travel_controller.gd")
+const TravelHUD = preload("res://world/travel_hud.gd")
+const Catalog = preload("res://world/celestial_catalog.gd")
+const Coordinates = preload("res://world/precision.gd")
 var earth_mode := false
 var solar: SolarView
 var sun := DirectionalLight3D.new()
@@ -20,6 +28,15 @@ var moons: Array[MeshInstance3D] = []
 var ui := HUD.new()
 var report: Dictionary
 var replay: Dictionary = {}
+var simulation := Simulation.new()
+var navigation := NavigationController.new()
+var navigation_hud := NavigationHUD.new()
+var navigation_settings := NavigationSettings.new()
+var travel := TravelController.new()
+var travel_hud := TravelHUD.new()
+var selected_destination_id := "jupiter"
+var unified_meshes: Dictionary = {}
+var unified_rendering_active := false
 
 func _ready() -> void:
     var sky := Sky.new()
@@ -49,6 +66,16 @@ func _ready() -> void:
     layer.add_child(ui)
     ui.setup(self)
     observe()
+    layer.add_child(navigation_hud)
+    navigation_hud.setup(navigation)
+    layer.add_child(navigation_settings)
+    navigation_settings.setup(navigation, travel)
+    navigation_settings.visible = false
+    layer.add_child(travel_hud)
+    travel_hud.setup(travel)
+    travel.configure(navigation, camera, _travel_target, _unified_navigation_bodies,
+        _update_travel_render_frame)
+    _create_unified_meshes()
     update_bodies()
     search()
 
@@ -74,34 +101,88 @@ func search() -> void:
     ui.show_report(report, Scout.save(report))
 
 func observe() -> void:
+    # O, Home and ATLAS replays all restore the Jupiter-local scene.
+    if travel.is_traveling():
+        travel.cancel()
+    unified_rendering_active = false
+    _set_unified_mesh_visibility(false)
+    if navigation.mode == NavigationController.Mode.FREE:
+        navigation.exit_free()
     watching = true
     camera.set_orthogonal(4.25, 0.01, 350)
     camera.position = Vector3(0,0,40)
     camera.rotation = Vector3.ZERO
+    navigation.configure_frame(camera, System.RADIUS_KM, camera.position,
+        simulation.position_of("jupiter"), _unified_navigation_bodies())
+    navigation.set_target_body(Catalog.ids().find("jupiter"))
 
 func enter_flight() -> void:
-    if watching:
-        camera.position.z = maxf(1.2, camera.size * 0.5 / tan(deg_to_rad(28.0)))
-        camera.set_perspective(56, 0.003, 350)
+    if not watching:
+        return
+    if travel.is_traveling():
+        travel.cancel()
+    if not unified_rendering_active:
+        _prepare_perspective()
+    navigation.enter_free()
     watching = false
+
+func _prepare_perspective() -> void:
+    # The observer camera is orthographic and currently looks at Jupiter's
+    # origin. Convert its apparent framing to a perspective distance before
+    # changing projection; preserving the old 40-radius position made Jupiter
+    # appear as a tiny dot after pressing F.
+    var viewport_size := camera.get_viewport().get_visible_rect().size
+    var aspect: float = viewport_size.x / maxf(viewport_size.y, 1.0)
+    var view_direction := -camera.global_transform.basis.z
+    var perspective_distance := navigation.perspective_distance_for_orthographic(
+        camera.size, 56.0, aspect)
+    # A tight observer zoom must never place the perspective eye inside Jupiter.
+    camera.position = planet.position - view_direction * maxf(1.02, perspective_distance)
+    camera.set_perspective(56, 0.003, 350)
+    navigation.sync_from_camera()
+    navigation.set_target_body(Catalog.ids().find("jupiter"))
     replay = {}
 
+func exit_flight() -> void:
+    navigation.exit_free()
+    watching = true
+    if unified_rendering_active:
+        if travel.is_traveling():
+            travel.cancel()
+        return
+    observe()
+
 func toggle_view() -> void:
+    if earth_mode:
+        solar.toggle_free_flight()
+        return
     if watching:
         enter_flight()
     else:
-        observe()
+        exit_flight()
 
 func focus(index: int) -> void:
-    enter_flight()
-    camera.rotation = Vector3.ZERO
+    # Keep the original deterministic ATLAS close-up API for regression
+    # fixtures and scripted callers.  The visible destination buttons use
+    # travel_focus() below so user navigation remains cinematic.
+    var ids := ["jupiter", "io", "europa", "ganymede", "callisto"]
+    if index < 0 or index >= ids.size():
+        return
     if index == 0:
-        camera.position = Vector3(0,0,3.2)
-        fly_speed = 2.0
-    else:
+        observe()
         paused = true
-        camera.position = moons[index-1].position + Vector3(0,0,0.097)
-        fly_speed = 0.06
+        return
+    var moon_index: int = index - 1
+    observe()
+    paused = true
+    camera.position = moons[moon_index].position
+
+func travel_focus(index: int) -> void:
+    var ids := ["jupiter", "io", "europa", "ganymede", "callisto"]
+    if index < 0 or index >= ids.size():
+        return
+    select_destination(ids[index])
+    travel_to_selected()
 
 func jump(index: int) -> void:
     if index >= report.events.size():
@@ -140,11 +221,32 @@ func change_rate(steps: int) -> void:
     rate = clampi(rate + steps, 0, SPEEDS.size()-1)
 
 func update_bodies() -> void:
+    # Move the eye and rendering origin together with Jupiter in local mode,
+    # or with the last arrival until the pilot starts flying again.
+    var anchor := "jupiter"
+    if unified_rendering_active:
+        anchor = travel.destination_id if travel.progress >= 1.0 else ""
+    var previous: Coordinates.Coordinate
+    if not anchor.is_empty():
+        previous = simulation.position_of(anchor)
+    simulation.set_time(day * Simulation.SECONDS_PER_DAY)
+    if navigation.camera == camera:
+        if not anchor.is_empty():
+            var shift: Coordinates.Coordinate = simulation.position_of(anchor).subtract(previous)
+            navigation.position_km = navigation.position_km.add(shift)
+            navigation.render_origin_km = navigation.render_origin_km.add(shift)
+        navigation.update_bodies(_unified_navigation_bodies())
     planet.rotation.y = fmod(day * TAU / 0.41354, TAU)
     for i in moons.size():
         moons[i].position = System.position_at(i, day)
+    if unified_rendering_active and not travel.is_traveling():
+        _update_unified_meshes()
 
 func toggle_system() -> void:
+    if travel.is_traveling():
+        travel.cancel()
+    travel_hud.refresh()
+    unified_rendering_active = false
     earth_mode = not earth_mode
     replay = {}
     if solar == null:
@@ -152,14 +254,16 @@ func toggle_system() -> void:
         add_child(solar)
         solar.setup(self,layer)
     sun.visible = not earth_mode
-    planet.visible = not earth_mode
-    for moon in moons:
-        moon.visible = not earth_mode
     ui.visible = not earth_mode
     solar.visible = earth_mode
     solar.panel.visible = earth_mode
+    _set_unified_mesh_visibility(false)
+    navigation_hud.visible = true
     solar.stop_day = -1
     if earth_mode:
+        # Refresh the orbit pose before handing this camera to free flight.
+        solar.sync()
+        solar.configure_navigation()
         solar.camera.current = true
         solar.sync()
     else:
@@ -171,6 +275,7 @@ func toggle_system() -> void:
 func _process(delta: float) -> void:
     if earth_mode:
         solar.tick(delta)
+        navigation_hud.refresh()
         return
     if not paused:
         day += SPEEDS[rate] * delta
@@ -178,25 +283,62 @@ func _process(delta: float) -> void:
             day = replay.end
             paused = true
         update_bodies()
-    var move := Vector3(
-        int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),
-        int(Input.is_key_pressed(KEY_E))-int(Input.is_key_pressed(KEY_Q)),
-        int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
-    if not move.is_zero_approx():
-        enter_flight()
-        var fast := 5.0 if Input.is_key_pressed(KEY_SHIFT) else 1.0
-        camera.position += camera.basis * move.normalized() * delta * fly_speed * fast
+    if travel.is_traveling():
+        travel.tick(delta)
+        if not travel.is_traveling():
+            navigation.update_bodies(_unified_navigation_bodies())
+            navigation.select_context_speed()
+    elif navigation.mode == NavigationController.Mode.FREE:
+        var move := Vector3(
+            int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),
+            int(Input.is_key_pressed(KEY_E))-int(Input.is_key_pressed(KEY_Q)),
+            int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
+        if unified_rendering_active and travel.progress >= 1.0 and not move.is_zero_approx():
+            travel.cancel()
+        navigation.tick(delta, move)
+    fly_speed = navigation.current_speed_km_s / System.RADIUS_KM
     ui.refresh()
+    navigation_hud.visible = ui.visible and not travel.is_traveling()
+    navigation_hud.refresh()
+    travel_hud.refresh()
+    travel_hud.visible = ui.visible and travel.is_traveling()
 
 func _unhandled_input(event: InputEvent) -> void:
     if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_T:
         toggle_system()
         return
+    if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F3:
+        navigation_hud.toggle_diagnostics()
+        return
+    if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F4:
+        navigation_settings.toggle_panel()
+        return
     if earth_mode:
         solar.handle(event)
         return
+    if travel.is_traveling():
+        if event is InputEventMouse:
+            return
+        if travel.handle_event(event):
+            watching = navigation.mode != NavigationController.Mode.FREE
+            return
+    if watching and unified_rendering_active and event is InputEventMouse:
+        if travel.progress >= 1.0 and _adjust_arrival_view(event):
+            return
+        if event is InputEventMouseMotion:
+            return
+    if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_G:
+        travel_to_selected()
+        return
+    if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT \
+            and event.double_click:
+        travel_to_selected()
+        return
+    if navigation.mode == NavigationController.Mode.FREE and navigation.handle_event(event):
+        return
     if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_RIGHT:
-        enter_flight()
+        if watching:
+            enter_flight()
         camera.rotation.y -= event.relative.x * 0.004
         camera.rotation.x = clampf(camera.rotation.x-event.relative.y*0.004,-1.55,1.55)
     if event is InputEventMouseButton and event.pressed:
@@ -212,10 +354,126 @@ func _unhandled_input(event: InputEvent) -> void:
             KEY_F: toggle_view()
             KEY_O: observe()
             KEY_R: search()
-            KEY_H: ui.visible = not ui.visible
+            KEY_H: ui.visible = not ui.visible; navigation_hud.visible = ui.visible
             KEY_HOME: home()
             KEY_BRACKETLEFT: change_rate(-1)
             KEY_BRACKETRIGHT: change_rate(1)
             KEY_1, KEY_2, KEY_3: jump(event.keycode - KEY_1)
             KEY_P: play_event()
             KEY_ESCAPE: ui.visible = true; observe()
+
+func _adjust_arrival_view(event: InputEventMouse) -> bool:
+    # Orbit the body with an intentional drag. Ordinary pointer motion is inert.
+    var body: MeshInstance3D = unified_meshes[travel.destination_id]
+    var offset := camera.position - body.position
+    if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_RIGHT:
+        var yaw: float = atan2(offset.x, offset.z) - event.relative.x * 0.005
+        var pitch := clampf(asin(clampf(offset.normalized().y, -1.0, 1.0)) + event.relative.y * 0.005, -1.55, 1.55)
+        offset = Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)) * offset.length()
+    elif event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+        var factor := 0.9 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 0.9
+        var radius := body.scale.x
+        offset = offset.normalized() * clampf(offset.length() * factor, radius * 1.1, radius * 30.0)
+    else:
+        return false
+    camera.position = body.position + offset
+    camera.look_at(body.position, Vector3.UP)
+    navigation.sync_from_camera()
+    return true
+
+func travel_to_selected() -> void:
+    if earth_mode or travel.is_traveling() or not Catalog.BODIES.has(selected_destination_id):
+        return
+    if watching and not unified_rendering_active:
+        _prepare_perspective()
+    if not travel.begin(selected_destination_id):
+        return
+    watching = true
+    navigation.set_target_body(Catalog.ids().find(selected_destination_id))
+    unified_rendering_active = true
+    _update_unified_meshes()
+    _set_unified_mesh_visibility(true)
+
+func select_destination(body_id: String) -> void:
+    if Catalog.BODIES.has(body_id):
+        selected_destination_id = body_id
+
+func travel_destination(body_id: String) -> void:
+    select_destination(body_id)
+    travel_to_selected()
+
+func _travel_target(body_id: String) -> Dictionary:
+    if not Catalog.BODIES.has(body_id):
+        return {}
+    var body: Dictionary = Catalog.get_body(body_id)
+    var physical: Dictionary = body.get("physical", {})
+    var result: Dictionary = {
+        "id": body_id,
+        "name": body.get("name", body_id),
+        "position_km": simulation.position_of(body_id),
+        "radius_km": float(physical.get("radius_km", 1.0))}
+    return result
+
+func _unified_navigation_bodies() -> Array[Dictionary]:
+    var result: Array[Dictionary] = []
+    for body_id in Catalog.ids():
+        result.append(_travel_target(str(body_id)))
+    return result
+
+func _create_unified_meshes() -> void:
+    for body_id in Catalog.ids():
+        var id: String = str(body_id)
+        var body: MeshInstance3D = MeshInstance3D.new()
+        body.name = "Unified_" + id
+        var sphere := SphereMesh.new()
+        sphere.radius = 1.0
+        sphere.height = 2.0
+        sphere.radial_segments = 64 if id in ["sun", "earth", "jupiter"] else 32
+        sphere.rings = 32 if id in ["sun", "earth", "jupiter"] else 16
+        var material := StandardMaterial3D.new()
+        var texture_path: String = str(Catalog.get_body(id).get("rendering", {}).get("texture", ""))
+        if texture_path != "":
+            material.albedo_texture = load(texture_path)
+        if id == "sun":
+            material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+        material.roughness = 1.0
+        material.metallic_specular = 0.0
+        sphere.material = material
+        body.mesh = sphere
+        body.visible = false
+        add_child(body)
+        unified_meshes[id] = body
+
+func _set_unified_mesh_visibility(enabled: bool) -> void:
+    for body in unified_meshes.values():
+        body.visible = enabled
+    planet.visible = not enabled and not earth_mode
+    for moon in moons:
+        moon.visible = not enabled and not earth_mode
+
+func _update_unified_meshes() -> void:
+    var maximum_distance: float = 350.0
+    for body_id in unified_meshes:
+        var id: String = str(body_id)
+        var physical: Coordinates.Coordinate = simulation.position_of(id)
+        var body: Dictionary = Catalog.get_body(id)
+        var radius: float = float(body.get("physical", {}).get("radius_km", 1.0))
+        var mesh: MeshInstance3D = unified_meshes[id]
+        mesh.position = navigation.coordinate_to_scene(physical)
+        var visual_radius: float = radius / navigation.render_scale_km
+        mesh.scale = Vector3.ONE * visual_radius
+        maximum_distance = maxf(maximum_distance, mesh.position.length() + visual_radius * 2.0)
+    camera.far = maxf(350.0, maximum_distance * 3.0)
+
+func _update_travel_render_frame(position: Coordinates.Coordinate,
+        target: Coordinates.Coordinate, radius_km: float) -> void:
+    var distance: float = position.subtract(target).length()
+    var scale: float = maxf(radius_km / 0.85, distance / 20.0)
+    # A nearby departure moon must stay in front of the near clipping plane
+    # even when the destination is hundreds of millions of km away.
+    camera.near = 0.003
+    for id in unified_meshes:
+        var separation: float = position.subtract(simulation.position_of(id)).length()
+        camera.near = minf(camera.near, maxf(0.000001, 0.05 * separation / scale))
+    navigation.set_render_frame(position, scale)
+    _update_unified_meshes()

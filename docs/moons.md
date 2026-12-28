@@ -1,4 +1,4 @@
-# AETHER 1.5 moon data
+# AETHER 1.6 moon data
 
 The search directory combines the [NASA/JPL satellite discovery table](https://ssd.jpl.nasa.gov/sats/discovery.html) with Earth's Moon. Each row in assets/nasa/moons.json stores parent, display name, provisional designation and discovery year. This frozen snapshot covers the planets and Pluto. It does not cover all binary asteroids or track later discoveries automatically.
 

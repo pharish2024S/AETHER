@@ -66,8 +66,13 @@ def main():
             print(summary[0])
             total += int(summary[1])
         if (ROOT / ".git").exists():
-            execute(["git", "diff", "--check"], env)
-            execute(["git", "diff", "--cached", "--check"], env)
+            # The checkout may be owned by the host account while verification
+            # runs under a sandbox account. Scope the exception to these exact
+            # checks; never weaken Git's global ownership protection.
+            safe_directory = ROOT.as_posix()
+            git = ["git", "-c", f"safe.directory={safe_directory}"]
+            execute(git + ["diff", "--check"], env)
+            execute(git + ["diff", "--cached", "--check"], env)
         print(f"PASS  {total} checks across {len(suites)} suites. Headless only.")
 
 

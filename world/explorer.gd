@@ -20,6 +20,7 @@ const Horizons = preload("res://world/horizons.gd")
 var ephemeris := Horizons.new()
 var dated := false
 var previous_state: Dictionary = {}
+var eclipse_return_state: Dictionary = {}
 var earth_mode := false
 var solar: SolarView
 var sun := DirectionalLight3D.new()
@@ -669,6 +670,23 @@ func view_shadow() -> void:
     if dated and not ephemeris.best.is_empty():
         frame_observation("jupiter",ephemeris.best.day)
         paused = true
+
+func frame_eclipse(id: String, epoch_day: float) -> void:
+    if not dated or not Catalog.BODIES.has(id):
+        return
+    eclipse_return_state = {"day":day,"destination":selected_destination_id,"paused":paused}
+    frame_observation(id,epoch_day)
+    paused = true
+
+func return_from_eclipse() -> void:
+    if eclipse_return_state.is_empty():
+        return
+    var old_day: float = float(eclipse_return_state.get("day",day))
+    var old_destination: String = str(eclipse_return_state.get("destination","earth"))
+    var old_paused: bool = bool(eclipse_return_state.get("paused",true))
+    eclipse_return_state = {}
+    frame_observation(old_destination,old_day)
+    paused = old_paused
 
 func frame_observation(id: String, epoch_day: float) -> void:
     # A discrete epoch change needs a new local frame. Normal destination

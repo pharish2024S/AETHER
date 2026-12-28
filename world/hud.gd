@@ -18,6 +18,8 @@ var replay_button: Button
 var active: Label
 var body_label: Label
 var body_info: Label
+var destinations: Dictionary = {}
+var highlighted := ""
 var flight: Label
 var instructions: Label
 var mode_title: Label
@@ -92,6 +94,7 @@ func setup(sim) -> void:
     mouse_filter = Control.MOUSE_FILTER_IGNORE
     label_at(35,25,"A E T H E R",24)
     mode_title = label_at(192,33,"01    /    JOVIAN SYSTEM",14,SOFT)
+    button_at(373,20,120,43,"Moons    M",app.directory.open,true)
     button_at(505,20,190,43,"Earth and Moon    T",app.toggle_system)
     mode_button_nasa = button_at(707,20,155,43,"NASA data    N",app.toggle_observatory,true)
     mode_button_nasa.disabled = app.ephemeris.series.is_empty()
@@ -99,14 +102,17 @@ func setup(sim) -> void:
     label_at(35,118,"DESTINATIONS",13,MINT)
     body_label = label_at(35,148,"Jupiter",34)
     body_info = label_at(35,200,"Equatorial radius   71,492 km",14,SOFT)
-    var names := ["Jupiter", "Io", "Europa", "Ganymede", "Callisto"]
-    for i in names.size():
-        var b := button_at(35,250+i*48,174,39,"Fly to   " + names[i],app.travel_focus.bind(i))
-        b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-    label_at(35,484,"INTERPLANETARY",11,SOFT)
-    button_at(35,500,54,25,"Sun",app.travel_destination.bind("sun"))
-    button_at(95,500,54,25,"Earth",app.travel_destination.bind("earth"))
-    button_at(155,500,54,25,"Moon",app.travel_destination.bind("moon"))
+    label_at(35,226,"FLY TO",11,MINT)
+    var ids := ["sun","moon","mercury","venus","earth","mars","jupiter","saturn",
+        "uranus","neptune","io","europa","ganymede","callisto"]
+    label_at(35,432,"GALILEAN MOONS",11,SOFT)
+    for i in ids.size():
+        var id: String = ids[i]
+        var y := 246 + floori(i * 0.5) * 37 + (21 if i >= 10 else 0)
+        var b := button_at(35+(i%2)*105,y,100,33,id.capitalize(),app.travel_destination.bind(id))
+        b.add_theme_font_size_override("font_size",14)
+        b.tooltip_text = "Fly to " + id.capitalize()
+        destinations[id] = b
     label_at(35,527,"CAMERA",13,MINT)
     flight = label_at(35,555,"",15)
     mode_button = button_at(35,589,174,39,"Free flight   F",app.toggle_view)
@@ -135,6 +141,7 @@ func setup(sim) -> void:
     button_at(620,650,49,40,"]",app.change_rate.bind(1))
     speed_label = label_at(687,660,"",15,MINT)
     button_at(828,650,102,40,"Reset",app.home)
+    button_at(967,665,200,39,"System map    B",app.system_map.open,true)
     instructions = label_at(100,716,"",14,SOFT)
     instructions.size.x = 1000
     instructions.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -172,7 +179,11 @@ func refresh() -> void:
     if app.unified_rendering_active:
         active.text = ""
         body_label.text = app.navigation.target_name
-        body_info.text = "Selected destination"
+        var radius: float = app.Catalog.get_body(app.selected_destination_id).physical.radius_km
+        body_info.text = "Radius   %d km" % roundi(radius)
+        if app.selected_destination_id in app.Catalog.Moons.FLIGHTS:
+            var parent: String = app.Catalog.get_body(app.selected_destination_id).parent_id
+            body_info.text = "%s   /   %.1f km radius" % [parent.capitalize(),radius]
         mode_button.text = "Free flight   F" if app.watching else "Hold view   F"
         if app.watching:
             flight.text = "View held"
@@ -183,6 +194,13 @@ func refresh() -> void:
         elif app.can_orbit_arrival():
             flight.text = "Orbit camera"
             instructions.text = "Right drag   Orbit      /      Wheel   Zoom      /      F   Free flight      /      O   Jupiter observer"
+    var active_id: String = app.selected_destination_id if app.unified_rendering_active else "jupiter"
+    if active_id != highlighted:
+        if highlighted in destinations:
+            destinations[highlighted].add_theme_color_override("font_color",INK)
+        highlighted = active_id
+        if highlighted in destinations:
+            destinations[highlighted].add_theme_color_override("font_color",MINT)
     if app.dated:
         if not app.travel.is_traveling():
             var eclipse: String = app.PlanetLight.eclipse_note(app.selected_destination_id,app.simulation)

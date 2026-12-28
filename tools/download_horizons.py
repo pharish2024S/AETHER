@@ -7,7 +7,13 @@ from pathlib import Path
 import urllib.parse
 import urllib.request
 
-TARGETS = dict(earth=399, moon=301, jupiter=599, io=501, europa=502, ganymede=503, callisto=504)
+TARGETS = dict(earth=399, moon=301, jupiter=599, io=501, europa=502, ganymede=503, callisto=504,
+               mercury=199, venus=299, mars=499, saturn=699, uranus=799, neptune=899,
+               phobos=401, deimos=402, amalthea=505, himalia=506, mimas=601,
+               enceladus=602, tethys=603, dione=604, rhea=605, titan=606,
+               hyperion=607, iapetus=608, phoebe=609, ariel=701, umbriel=702,
+               titania=703, oberon=704, miranda=705, triton=801, nereid=802,
+               proteus=808, ceres="1;", vesta="4;")
 BASE = "https://ssd.jpl.nasa.gov/api/horizons.api"
 
 def collect(date, cache=None):
@@ -27,7 +33,8 @@ def collect(date, cache=None):
             raise ValueError(response.get("error","Unknown data source"))
         result = response["result"]
         header, _, rest = result.partition("$$SOE")
-        if not all(v in header for v in (f"({number})", "Sun (10)", "KM-S", "Ecliptic of J2000.0", "GEOMETRIC", "JDUT")):
+        target_token = f"({number})" if isinstance(number, int) else key.capitalize()
+        if not all(v in header for v in (target_token, "Sun (10)", "KM-S", "Ecliptic of J2000.0", "GEOMETRIC", "JDUT")):
             raise ValueError(f"Unexpected Horizons header for {key}")
         rows = []
         for h, line in enumerate(rest.split("$$EOE")[0].strip().splitlines()):

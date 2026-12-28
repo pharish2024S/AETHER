@@ -166,6 +166,8 @@ static func direction(ra: float, dec: float) -> Vector3:
 
 static func hidden(ray: Vector3, eye: Vector3, bodies: Dictionary) -> bool:
     for body in bodies.values():
+        if not body.visible:
+            continue
         var toward: Vector3 = body.position-eye
         if toward.dot(ray)>0.0 and toward.cross(ray).length_squared() < body.scale.x*body.scale.x:
             return true

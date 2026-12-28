@@ -1,10 +1,50 @@
-# AETHER Observatory • Worlds 1.2
+# AETHER Observatory • System map 1.7
 
 A Godot 4.8 Solar System explorer with two clocks. The sandbox starts at Jupiter with four moons and a synthetic transit search. The observatory uses a day of NASA/JPL Horizons positions. Both work offline without an account, API key or Python installation.
 
-## New in Worlds 1.2
+## System map preview
 
-Fly to the Sun, Moon, Jupiter or any of the four Galilean moons using the left panel. After arrival, try **V** to frame the day side. Your simulation time and pause state stay the same. Eclipses still block sunlight. Io starts in Jupiter’s shadow on the bundled day and is in sunlight by 01:00 UT. The eclipse indicator uses approximate spherical geometry.
+Press **B** to open the solar system map; its independent orbital estimate starts automatically at five simulated days per second. Press **R** for a 58° tilt or right-drag to rotate. Press **Space** to pause or resume, and **Reset** to return to the original instant. Select the Sun, a planet, **Ceres** or **Vesta** and fly there even while the estimate is moving. Choose **Main belt** to inspect a sample of 3,000 JPL objects. **Locate nearest** continuously ranks the sample against the displayed three-dimensional Mars position. Ceres and Vesta use bundled NASA/JPL Horizons states and documented Dawn surface products; the remaining sampled belt objects stay inspection-only. See [map controls and data limits](docs/map.md).
+
+## Moon directory in 1.6
+
+Press **M** or click **Moons** in the main explorer. Type **Titan** and press **Enter** to fly to the selected result. Try **Saturn** with **Flyable only** or search a designation such as **S/1979 J2**. **Esc** returns without flying. The directory stops manual motion and holds the simulation clock while open.
+
+The offline snapshot lists 461 moons, including Earth’s Moon and the Pluto system. You can fly to 26. The remaining 435 entries provide discovery information. See [data and artwork credits](docs/moons.md).
+
+## Developing with Codex
+
+Open **AETHER.code-workspace** in VS Code. Choose **Tasks → Run Task → AETHER verify**, or run `python tools/verify.py` from the project root using Python 3.10+ and Godot 4.8. Set `GODOT4` to the full path of the Godot console executable if automatic detection fails. Windows launch and benchmark tasks are included. [AGENTS.md](AGENTS.md) describes the coding workflow and [the map guide](docs/map.md) includes a prompt for the next Ceres flight mission.
+
+## Flight and performance
+
+Use **F4** to set the 3D resolution from 70% to 100%. The HUD retains its original resolution. For a lighter preset, try 80% with **Fine terrain & solar effects** off. The Windows build keeps the 1.3 settings directory. **F3** now reads engine FPS even when parked in orbit.
+
+Short movement taps integrate acceleration and braking over each frame. The wheel respects fractional trackpad events when provided by the device. Mouse and scroll sensitivity now apply to orbit and free flight. Opening F4 stops manual movement. Close it with **F4** or **Esc**, then release any held movement keys before flying. **X** still stops instantly.
+
+Very small objects skip mesh and lighting updates once their projected diameter falls below about 0.3 pixels. The selected destination remains active. The simulation still tracks every object for navigation and eclipse geometry.
+
+### Compare settings on your laptop
+
+Run this from the project folder in PowerShell.
+
+```powershell
+.\Start-AETHER.cmd benchmark
+```
+
+Keep the window in the foreground. Each pass warms up for two seconds, then orbits Earth, flies to Saturn, orbits Saturn, flies to Jupiter and orbits Jupiter. The same route runs at full resolution with detail, then 80% with fine effects off. The two passes take about 52 seconds plus startup. Press **Esc** to cancel. Launching without the benchmark argument opens normal exploration.
+
+**Copy results** copies the JSON summary. The latest completed report is also saved to `user://flight_benchmark.json`. The test leaves F4 settings alone. Average FPS includes time between frames. Lower p95 frame times indicate smoother motion near the slow end of the distribution. The report counts frames taking over 50 ms. These are wall-clock measurements and include the 60 FPS cap, display synchronization and any interruptions. Keep the laptop plugged in for repeatable comparisons. In headless mode the test exercises the route without saving a hardware score.
+
+## First flight
+
+Launch **Start-AETHER.cmd**, then click **Saturn** on the left and let the flight finish. Press **H** to hide the interface. Right-drag to bring the rings edge-on, then press **V** to return to the sunlit view. The rings follow Saturn’s tilted equator and cast shadows in both directions.
+
+The main view has 37 destinations across both clocks. Fourteen have direct shortcuts, all 26 moons are available through the directory, and the system map enables flights to Ceres and Vesta. New planet and asteroid flights curve into view on the sunlit side. Saturn gets a wider frame for its rings. The **T** lesson remains a separate Earth, Moon and Sun simulation.
+
+## Observatory controls
+
+After arrival, try **V** to frame the day side. Your simulation time and pause state stay the same. Eclipses still block sunlight. Io starts in Jupiter’s shadow on the bundled day and is in sunlight by 01:00 UT. The eclipse indicator uses approximate spherical geometry.
 
 | In the observatory | Action |
 |---|---|
@@ -14,7 +54,7 @@ Fly to the Sun, Moon, Jupiter or any of the four Galilean moons using the left p
 | **H** | Hide or restore the interface |
 | **Space** | Freeze or resume orbital motion and surface animation |
 
-Small disks skip fine terrain shading. Mipmaps reduce fine texture detail with distance. The new Godot project name has its own settings folder. If you adjusted the controls in 1.1, check F4 again. The Windows launcher uses the source in the current folder.
+Small disks skip fine terrain shading. Mipmaps reduce fine texture detail with distance. The Windows launcher uses the source in the current folder.
 
 ## Try the observatory
 
@@ -27,16 +67,16 @@ Earth blends day and night composites, drifting clouds, ocean highlights and a t
 
 ### Data and reproducibility
 
-The [Horizons API](https://ssd-api.jpl.nasa.gov/doc/horizons.html) supplied heliocentric position and velocity samples for Earth, the Moon, Jupiter, Io, Europa, Ganymede and Callisto. The Sun is the origin. The answers are interpolated between hourly samples. ATLAS compares the four moon shadow axes every two minutes and chooses the one closest to Jupiter's center among samples that intersect its sphere. The reported time is an estimate from this search. Precise contact times and visibility from a particular location on Earth require additional calculations.
+The [Horizons API](https://ssd-api.jpl.nasa.gov/doc/horizons.html) supplied heliocentric position and velocity samples for all eight planets, 26 moons, Ceres and Vesta. The Sun is the origin. The answers are interpolated between hourly samples. ATLAS compares the four moon shadow axes every two minutes and chooses the one closest to Jupiter's center among samples that intersect its sphere. The reported time is an estimate from this search. Precise contact times and visibility from a particular location on Earth require additional calculations.
 
-To replace the bundled day, close the project and run `python tools/download_horizons.py 2026-12-27` with your preferred date, or omit the date for the current UTC day. This optional step needs Python 3.10+ and internet. The downloader records each query and replaces `assets/nasa/horizons.json` after validating all seven responses. Reopen the project. Some days have no crossing. When exporting, include `assets/nasa/*.json` in the export preset's non-resource file filter.
+To replace the bundled day, close the project and run `python tools/download_horizons.py 2026-12-27` with your preferred date, or omit the date for the current UTC day. This optional step needs Python 3.10+ and internet. The downloader records each query and replaces `assets/nasa/horizons.json` after validating all 36 responses. Reopen the project. Some days have no crossing. When exporting, include `assets/nasa/*.json` in the export preset's non-resource file filter.
 
 ## First run on Windows
 
 1. Open the folder containing this branch’s `project.godot` and `observatory.tscn`. If you downloaded the repository ZIP, extract it first.
 2. Use [Godot 4.8 for Windows x86_64](https://godotengine.org/download/windows/). Double-click **Start-AETHER.cmd** to import and run the source in this folder. It checks the `GODOT4` environment variable for the full executable path and then tries the standard extracted 4.8 folder in Downloads. It does not require a packaged game.
-3. Alternatively, import this folder’s `project.godot` in Godot, open **AETHER Observatory - Worlds 1.2** and press **F5**. Running the individual `main.tscn` scene with F6 opens the legacy sandbox.
-4. Check for **OBSERVATORY 1.2** under the logo and Earth in the center. Click the game window for keyboard control.
+3. Alternatively, import this folder’s `project.godot` in Godot, open **AETHER Observatory - Solar System 1.7** and press **F5**. Running the individual `main.tscn` scene with F6 opens the legacy sandbox.
+4. Check for **OBSERVATORY 1.7** under the logo and Earth in the center. Click the game window for keyboard control.
 5. Press **N** to enter the Jupiter sandbox. Look for **7 matches / 30 days**. Press **1** for Io and Callisto on simulation day 1 at 19:30. Press **P** to replay their crossing from the beginning. It stops automatically. Use **Home** at any time to restart.
 
 The default viewport is 1200 × 750 and uses Compatibility rendering. For a smaller window without changing the HUD use the window override settings. To monitor performance, open the Godot debugger's Monitors tab while running.
@@ -105,10 +145,8 @@ interactive check below for visual behavior.
 
 ## Cinematic interplanetary travel
 
-Phase 3B.2 adds a continuous, camera-relative travel layer for all eight
-cataloged bodies. The **Sun**, **Earth**, and **Moon** selectors are beside the
-existing Jovian destination buttons; choose a body and press **G**, double-click,
-or use its destination button. Travel follows the simulated heliocentric
+Use a left panel shortcut or the moon directory to fly. Press **G** to
+reframe a selected destination. Travel follows the simulated heliocentric
 positions, including moving destinations, and settles at a radius/FOV-derived
 viewing distance. **X** cancels travel, while **WASD/QE** interrupt it and return
 control to free flight. Travel is independent of the simulation clock, so it
@@ -139,7 +177,7 @@ The separate Earth and Moon view also follows its target in free flight.
 
 ### Manual cinematic travel check
 
-1. Start in the Jupiter observer view and press **Fly to Io**. Confirm that the
+1. Start in the Jupiter observer view and press **Io**. Confirm that the
    camera moves continuously and that Io grows into the arrival view without a
    teleport or fade.
 2. Select **Earth**, press **G**, and watch the progress HUD. Repeat with **Sun**
@@ -184,7 +222,7 @@ This is a bounded, rule-based search. It runs once on launch and when requested.
 The project now includes a centralized catalog and unified scientific
 simulation in `world/celestial_catalog.gd`, `world/orbital_math.gd`,
 `world/precision.gd`, and `world/simulation.gd`. The catalog contains the
-current eight bodies, parent relationships, physical data, orbital elements,
+current 35 flyable bodies, parent relationships, physical data, orbital elements,
 textures, and provenance/approximation metadata. Canonical simulation units
 are kilometres and seconds. Keplerian positions are calculated in scalar
 double precision and converted to camera-relative `Vector3` values only at
@@ -213,6 +251,8 @@ $godot = "C:\path\to\Godot_v4.8-stable_win64_console.exe"
 & $godot --headless --script tests/observatory.gd
 & $godot --headless --script tests/earth_start.gd
 & $godot --headless --script tests/worlds.gd
+& $godot --headless --script tests/planets.gd
+& $godot --headless --script tests/performance.gd
 & $godot --headless --script atlas/run.gd -- 0
 ```
 
@@ -234,12 +274,18 @@ Reference values for [Jupiter's radius](https://ssd.jpl.nasa.gov/planets/phys_pa
 
 ## Where to develop next
 
-- world/jovian.gd contains the four-moon catalog and orbital math. Keep this deterministic fixture, then add a separate catalog keyed by body ID and parent ID.
+- world/jovian.gd contains the four-moon catalog and orbital math. The broader catalog lives in world/celestial_catalog.gd.
 - world/explorer.gd builds the scene, camera and clock. world/hud.gd owns the controls.
 - atlas/scout.gd contains the autonomous search. atlas/run.gd is its command-line entry point.
 - tests/run.gd checks orbital and search invariants, saved results, camera changes and replay timing.
 
-The Earth-centered view is in world/solar_view.gd. The orbital model lives in world/solar.gd. Next, bring in the remaining planets, dwarf planets, satellite and small-body catalogs. For observer-specific predictions, validate light-time corrections and topocentric viewing geometry. An observation planner can then choose search tools, keep mission history and revise a plan when the available data are insufficient.
+The Earth-centered view is in world/solar_view.gd. The orbital model lives in world/solar.gd. Next, expand the satellite catalog and add dwarf planets and small bodies. For observer-specific predictions, validate light-time corrections and topocentric viewing geometry. An observation planner can then choose search tools, keep mission history and revise a plan when the available data are insufficient.
+
+## Solar System 1.3 sources and limits
+
+- NASA 3D models for [Mercury](https://science.nasa.gov/resource/mercury-3d-model/), [Venus](https://science.nasa.gov/resource/venus-3d-model/), [Mars](https://science.nasa.gov/resource/planet-mars-3d-model/), [Saturn](https://science.nasa.gov/resource/saturn-3d-model/), [Uranus](https://science.nasa.gov/resource/uranus-3d-model/) and [Neptune](https://science.nasa.gov/resource/neptune-3d-model/). The glTF base color images were converted to JPEG. Mercury, Mars and Saturn use cylindrical maps resampled from the original mesh texture coordinates. These are static illustrations with simulated illumination, haze, rock relief and cloud drift.
+- Saturn uses the model’s radial RGBA texture on a two-sided annulus from 1.2323 to 2.3309 equatorial radii. The shader emphasizes the Cassini Division and approximates mutual shadows with a ray-plane and ray-ellipsoid test. The other giants’ faint rings and particle scattering remain future work. Navigation distances use equatorial spheres.
+- The six additional planets use fixed [JPL approximate J2000 orbital elements](https://ssd.jpl.nasa.gov/planets/approx_pos.html) in the sandbox. The observatory uses the downloaded Horizons vectors. Spin axes use the constant terms in the [NAIF planetary constants kernel](https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc). Venus and Uranus rotate retrograde. Initial map longitudes are illustrative. The Sun is always the light source.
 
 ## Worlds 1.2 sources and limits
 
@@ -247,7 +293,7 @@ The Earth-centered view is in world/solar_view.gd. The orbital model lives in wo
 - [Io](https://science.nasa.gov/resource/io-3d-model/), [Europa](https://science.nasa.gov/resource/europa-3d-model/), [Ganymede](https://science.nasa.gov/resource/ganymede-3d-model/) and [Callisto](https://science.nasa.gov/resource/callisto-3d-model/), NASA Visualization Technology Applications and Development (VTAD). The 2K JPEGs use the base color images from the glTF models. Surface contrast approximates relief, with simulated heat emission in dark areas on Io, ice reflections on Europa, stronger grooves on Ganymede and bright craters on Callisto. Hot spots are artistic, with no eruption monitoring.
 - [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/), Ernie Wright / NASA Goddard, LRO LROC and LOLA science teams. A 4K LROC color map and a reduced 8-bit version of the LOLA 16-pixel-per-degree elevation grid drive the lunar surface shading. Relief affects light, without displacing the mesh or changing collision geometry.
 - [Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851/), Ernie Wright / NASA Goddard. The celestial J2000 EXR map was tone-adjusted and converted to a 4K JPEG. The optional labels use 148 named entries brighter than magnitude 3 from the [IAU WGSN Naked Eye Catalog](https://exopla.net/star-names/database/naked-eye-catalog/), with J2000 right ascension, declination and visual magnitude. The sky uses a fixed obliquity transformation. Proper motion and precession are omitted.
-- The Sun’s glow, streamers and loops are simulated. Solar and Jovian motion is tied to playback time. The packaged one-day orbit sample is unchanged.
+- The Sun’s glow, streamers and loops are simulated. Solar and Jovian motion is tied to playback time. The original seven orbital tracks are preserved in the expanded data set.
 
 ## Data and imagery credits
 

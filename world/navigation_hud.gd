@@ -32,7 +32,7 @@ func refresh() -> void:
             Navigation.format_distance(controller.target_center_distance_km),
             Navigation.format_distance(controller.target_surface_distance_km),
             Navigation.format_speed(controller.current_speed_km_s), controller.last_displacement_km,
-            projection, controller.render_scale_km, controller.last_frame_fps]
+            projection, controller.render_scale_km, Engine.get_frames_per_second()]
 
 func toggle_diagnostics() -> void:
     diagnostics_visible = not diagnostics_visible

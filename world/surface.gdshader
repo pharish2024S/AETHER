@@ -29,6 +29,15 @@ float shadow(vec4 occ, vec3 p, vec3 light_dir) {
     return coverage * coverage * (1.0 - smoothstep(abs(occ.w - penumbra), occ.w + penumbra, miss));
 }
 
+uniform vec3 shape = vec3(1.0);
+
+void vertex() {
+    if (kind == 7) {
+        VERTEX *= shape;
+        NORMAL = normalize(NORMAL / shape);
+    }
+}
+
 void fragment() {
     vec3 n = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);
     vec3 v = normalize(mat3(INV_VIEW_MATRIX) * VIEW);
@@ -52,7 +61,7 @@ void fragment() {
         vec2 spot = (vec2(fract(sample_uv.x),UV.y)-vec2(0.365,0.612))*vec2(1.8,1.0);
         base *= mix(vec3(1.03,0.98,0.91),vec3(1.10,0.77,0.62),1.0-smoothstep(0.019,0.052,length(spot)));
     }
-    if (kind > 0 && kind != 2) {
+    if (kind > 0 && kind != 2 && kind != 8) {
         if (fine) {
             // Height gradients use LOLA for our Moon and an illustrative
             // contrast proxy for the Galilean moons. Preserve spherical limbs.
@@ -102,6 +111,10 @@ void fragment() {
         float rim = pow(clamp(1.0-dot(v,n),0.0,1.0),3.0);
         color += vec3(0.12,0.55,1.0)*rim*(0.17+0.82*smoothstep(-0.20,0.32,mu));
         color += vec3(0.32,0.11,0.025)*rim*exp(-abs(mu)*12.0);
+    }
+    if (kind == 8) {
+        float limb = pow(1.0 - max(0.0,dot(n,v)),2.4);
+        color += vec3(0.44,0.60,0.84) * limb * smoothstep(-0.38,0.4,mu);
     }
     ALBEDO = color;
 }

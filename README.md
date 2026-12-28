@@ -1,10 +1,10 @@
-# AETHER • Orbits
+# AETHER Observatory • Earth 1.1
 
 A Godot 4.8 Solar System explorer with two clocks. The sandbox starts at Jupiter with four moons and a synthetic transit search. The observatory uses a day of NASA/JPL Horizons positions. Both work offline without an account, API key or Python installation.
 
 ## Try the observatory
 
-1. Launch the project with **F5**. From the Jupiter interface press **N** or click **NASA data**. Earth opens at 00:00 UT on 27 December 2026. Right-drag to orbit and scroll to zoom. Press **H** for an unobstructed view.
+1. Run **Start-AETHER.cmd** on Windows or open this checkout’s project in Godot 4.8 and press **F5**. Earth opens at 00:00 UT on 27 December 2026. Right-drag to orbit and scroll to zoom. Press **H** for an unobstructed view.
 2. Select **Io shadow** in ATLAS. The camera frames Jupiter and pauses at 20:08 UT. Look for the small dark spot left of center. Press **Space** to watch the shadow travel across the disk. The clock stops at the end of the available day.
 3. Choose **View solar disk** for a separate 171 Å ultraviolet image. The bundled frame was captured on 28 December 2026 at 02:46:58 UT. **Fetch latest image** requests a new frame from NASA SDO, with a one-minute cooldown. The old image stays visible on failure. The capture time is printed on the image. This optional action is the only in-game network request.
 4. Press **Esc** to close the image. Press **N** to return to the Jupiter sandbox with its previous clock, speed and pause state. If you are in the local Earth/Moon lesson, press **T** first to return to Jupiter.
@@ -19,17 +19,17 @@ To replace the bundled day, close the project and run `python tools/download_hor
 
 ## First run on Windows
 
-1. Extract the project ZIP into a fresh folder separate from your working copy.
-2. Get the standard [Godot 4.8 Windows x86_64 editor](https://godotengine.org/download/windows/) and extract its ZIP. Open the editor.
-3. In Project Manager, click **Import** and choose the extracted `project.godot`. Import and edit. Wait for the textures to load.
-4. Press **F5** to run the project. The scene is built at runtime, so the editor can appear empty until you press Play. Click inside the running game for keyboard control.
-5. Look for **7 matches / 30 days**. Press **1** for Io and Callisto on simulation day 1 at 19:30. Press **P** to replay their crossing from the beginning. It stops automatically. Use **Home** at any time to restart.
+1. Open the folder containing this branch’s `project.godot` and `observatory.tscn`. If you downloaded the repository ZIP, extract it first.
+2. Use [Godot 4.8 for Windows x86_64](https://godotengine.org/download/windows/). Double-click **Start-AETHER.cmd** to import and run the source in this folder. It checks the `GODOT4` environment variable for the full executable path and then tries the standard extracted 4.8 folder in Downloads. It does not require a packaged game.
+3. Alternatively, import this folder’s `project.godot` in Godot, open **AETHER Observatory - Earth 1.1** and press **F5**. Running the individual `main.tscn` scene with F6 opens the legacy sandbox.
+4. Check for **OBSERVATORY 1.1** under the logo and Earth in the center. Click the game window for keyboard control.
+5. Press **N** to enter the Jupiter sandbox. Look for **7 matches / 30 days**. Press **1** for Io and Callisto on simulation day 1 at 19:30. Press **P** to replay their crossing from the beginning. It stops automatically. Use **Home** at any time to restart.
 
 The default viewport is 1200 × 750 and uses Compatibility rendering. For a smaller window without changing the HUD use the window override settings. To monitor performance, open the Godot debugger's Monitors tab while running.
 
 ## Sandbox Earth and Moon
 
-The app starts at Jupiter as before. Press **T** to switch to Earth, then **P** to watch a 24-second lunar cycle from the direction of Earth. ATLAS computes the next occurrence of each principal phase. Select one to advance the clock and pause. The four times always refer to the *next* occurrence.
+From the Jupiter sandbox, press **T** to switch to the Earth/Moon lesson, then **P** to watch a 24-second lunar cycle from the direction of Earth. ATLAS computes the next occurrence of each principal phase. Select one to advance the clock and pause. The four times always refer to the *next* occurrence.
 
 | Earth system controls | Action |
 |---|---|
@@ -139,7 +139,7 @@ The separate Earth and Moon view also follows its target in free flight.
    collision avoidance interactively. Headless tests verify continuity and
    numerical behavior but cannot verify visual quality.
 
-The initial observer looks toward Jupiter from the positive Z axis. The camera uses parallel lines of sight to make the visual transit geometry match the search. Switching to perspective flight moves the eye closer to Jupiter. You can fly through objects. Press O to recover.
+The sandbox observer looks toward Jupiter from the positive Z axis. The camera uses parallel lines of sight to make the visual transit geometry match the search. Switching to perspective flight moves the eye closer to Jupiter. You can fly through objects. Press O to recover.
 
 ### Manual navigation check
 
@@ -197,10 +197,19 @@ $godot = "C:\path\to\Godot_v4.8-stable_win64_console.exe"
 & $godot --headless --script tests/run.gd
 & $godot --headless --script tests/orbits.gd
 & $godot --headless --script tests/observatory.gd
+& $godot --headless --script tests/earth_start.gd
 & $godot --headless --script atlas/run.gd -- 0
 ```
 
 The final number is the starting simulation day. Try 60 to change the window. The command prints the location of its JSON report. Tests also write the default example report. Copy any report worth keeping before a new scan.
+
+To create a local game pack that includes the JPL data, run these commands from the project root. The generated pack stays out of Git.
+
+```powershell
+New-Item -ItemType Directory -Force build | Out-Null
+& $godot --headless --export-pack Observatory build/Aether-Earth.pck
+& $godot --main-pack build/Aether-Earth.pck
+```
 
 ## Sandbox Jupiter model
 

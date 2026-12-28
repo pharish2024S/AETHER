@@ -1,10 +1,25 @@
 # AETHER • Orbits
 
-A Windows-friendly Godot starter for a Solar System explorer. The first playable scene is Jupiter with Io, Europa, Ganymede and Callisto. ATLAS finds the best views of simultaneous moon transits in this fictional timeline. Everything runs locally. No account, Python installation, network, language model or API key is needed to play.
+A Godot 4.8 Solar System explorer with two clocks. The sandbox starts at Jupiter with four moons and a synthetic transit search. The observatory uses a day of NASA/JPL Horizons positions. Both work offline without an account, API key or Python installation.
+
+## Try the observatory
+
+1. Launch the project with **F5**. From the Jupiter interface press **N** or click **NASA data**. Earth opens at 00:00 UT on 27 December 2026. Right-drag to orbit and scroll to zoom. Press **H** for an unobstructed view.
+2. Select **Io shadow** in ATLAS. The camera frames Jupiter and pauses at 20:08 UT. Look for the small dark spot left of center. Press **Space** to watch the shadow travel across the disk. The clock stops at the end of the available day.
+3. Choose **View solar disk** for a separate 171 Å ultraviolet image. The bundled frame was captured on 28 December 2026 at 02:46:58 UT. **Fetch latest image** requests a new frame from NASA SDO, with a one-minute cooldown. The old image stays visible on failure. The capture time is printed on the image. This optional action is the only in-game network request.
+4. Press **Esc** to close the image. Press **N** to return to the Jupiter sandbox with its previous clock, speed and pause state. If you are in the local Earth/Moon lesson, press **T** first to return to Jupiter.
+
+Earth blends day and night composites, drifting clouds, ocean highlights and a thin atmospheric glow. Cloud movement, surface orientation, shadows and color are illustrative. The 3D Sun remains procedural. The solar image and the orbital playback use independent timestamps.
+
+### Data and reproducibility
+
+The [Horizons API](https://ssd-api.jpl.nasa.gov/doc/horizons.html) supplied heliocentric position and velocity samples for Earth, the Moon, Jupiter, Io, Europa, Ganymede and Callisto. The Sun is the origin. The answers are interpolated between hourly samples. ATLAS compares the four moon shadow axes every two minutes and chooses the one closest to Jupiter's center among samples that intersect its sphere. The reported time is an estimate from this search. Precise contact times and visibility from a particular location on Earth require additional calculations.
+
+To replace the bundled day, close the project and run `python tools/download_horizons.py 2026-12-27` with your preferred date, or omit the date for the current UTC day. This optional step needs Python 3.10+ and internet. The downloader records each query and replaces `assets/nasa/horizons.json` after validating all seven responses. Reopen the project. Some days have no crossing. When exporting, include `assets/nasa/*.json` in the export preset's non-resource file filter.
 
 ## First run on Windows
 
-1. Extract the project ZIP into a fresh folder separate from Followthrough.
+1. Extract the project ZIP into a fresh folder separate from your working copy.
 2. Get the standard [Godot 4.8 Windows x86_64 editor](https://godotengine.org/download/windows/) and extract its ZIP. Open the editor.
 3. In Project Manager, click **Import** and choose the extracted `project.godot`. Import and edit. Wait for the textures to load.
 4. Press **F5** to run the project. The scene is built at runtime, so the editor can appear empty until you press Play. Click inside the running game for keyboard control.
@@ -12,7 +27,7 @@ A Windows-friendly Godot starter for a Solar System explorer. The first playable
 
 The default viewport is 1200 × 750 and uses Compatibility rendering. For a smaller window without changing the HUD use the window override settings. To monitor performance, open the Godot debugger's Monitors tab while running.
 
-## Try the new system
+## Sandbox Earth and Moon
 
 The app starts at Jupiter as before. Press **T** to switch to Earth, then **P** to watch a 24-second lunar cycle from the direction of Earth. ATLAS computes the next occurrence of each principal phase. Select one to advance the clock and pause. The four times always refer to the *next* occurrence.
 
@@ -30,7 +45,7 @@ The app starts at Jupiter as before. Press **T** to switch to Earth, then **P** 
 
 This is an Earth-centered frame with a common simulation clock. The systems have separate local cameras. Switching views stops the active replay and keeps the current time. The default Moon camera follows the Earth-facing side. The illumination fraction always refers to that view, even when you orbit the Moon manually. A new Moon is mostly dark and the full Moon is bright.
 
-The Sun direction follows a circular yearly model. The Moon orbits in the same plane every 27.32 days, yielding a 29.53-day phase cycle. The day-zero positions are illustrative. Eclipses, shadows, orbital inclination, light travel time and gravitational interactions are omitted. Times are relative, with no connection to a real calendar. A bright disk directly behind a new Moon is an artifact of the coplanar model.
+The Sun direction follows a circular yearly model. The Moon orbits in the same plane every 27.32 days, yielding a 29.53-day phase cycle. The day-zero positions are illustrative. The local shader can show illustrative shadows. This sandbox omits orbital inclination, light travel time and gravitational interactions. Times are relative, with no connection to a real calendar. A bright disk directly behind a new Moon is an artifact of the coplanar model.
 
 ## Jupiter controls
 
@@ -170,8 +185,7 @@ coordinate strategy, assumptions, limitations, and Phase 3B extension points.
 Phase 3A also defines offline-safe `LIVE`, `HISTORICAL`, and `SANDBOX` mode
 contracts. UTC epochs, freshness, provenance categories, independent physical
 and visual providers, asynchronous retrieval callbacks, local cache fallback,
-and replaceable texture layers are established in `world/`. No network
-integration is enabled yet; the application remains fully offline.
+and replaceable texture layers are established in `world/`. The observatory adds an optional SDO image request and local historical playback.
 
 ## Optional developer commands
 
@@ -182,12 +196,13 @@ $godot = "C:\path\to\Godot_v4.8-stable_win64_console.exe"
 & $godot --headless --import
 & $godot --headless --script tests/run.gd
 & $godot --headless --script tests/orbits.gd
+& $godot --headless --script tests/observatory.gd
 & $godot --headless --script atlas/run.gd -- 0
 ```
 
 The final number is the starting simulation day. Try 60 to change the window. The command prints the location of its JSON report. Tests also write the default example report. Copy any report worth keeping before a new scan.
 
-## Jupiter model
+## Sandbox Jupiter model
 
 Distances use Jupiter's equatorial radius as one scene unit. The clock counts simulated days from a fictional starting alignment. The moons follow circular, coplanar paths at approximately constant sidereal rates. Jupiter is slightly flattened. Surface art and the background sky are generated illustrations. The model ignores light time, mutual gravity, observer motion and orbital perturbations. ATLAS detects the moons themselves crossing the disk. It does not calculate their shadows. Do not use this build to predict real observations.
 
@@ -200,11 +215,18 @@ Reference values for [Jupiter's radius](https://ssd.jpl.nasa.gov/planets/phys_pa
 - atlas/scout.gd contains the autonomous search. atlas/run.gd is its command-line entry point.
 - tests/run.gd checks orbital and search invariants, saved results, camera changes and replay timing.
 
-The Earth-centered view is in world/solar_view.gd. The orbital model lives in world/solar.gd. Next, bring in the remaining planets, dwarf planets, satellite and small-body catalogs. For a real observing mode, validate a dated transit against [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/) before presenting calendar dates. An observation planner can then choose search tools, keep mission history and revise a plan when the available data are insufficient.
+The Earth-centered view is in world/solar_view.gd. The orbital model lives in world/solar.gd. Next, bring in the remaining planets, dwarf planets, satellite and small-body catalogs. For observer-specific predictions, validate light-time corrections and topocentric viewing geometry. An observation planner can then choose search tools, keep mission history and revise a plan when the available data are insufficient.
 
-## Earth system credits
+## Data and imagery credits
 
-- Earth surface map from [Three.js examples](https://threejs.org/examples/textures/planets/earth_atmos_2048.jpg). The Three.js license is in art/three-license.txt.
+- Daylight map from [Blue Marble Next Generation, December](https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-topography-bathymetry/december/world.topo.bathy.200412.3x5400x2700.jpg), Reto Stöckli, NASA GSFC. Resampled to 2048 × 1024.
+- Night lights from [NASA Black Marble 2016](https://science.nasa.gov/svs/black-marble-2016/), NASA/NOAA. The 7 km global map was cropped to its map area and resampled to 2048 × 1024.
+- Cloud mask derived from the alpha channel of the [Three.js example texture](https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/textures/planets/earth_clouds_1024.png). See [license](art/three-license.txt).
+- [AIA 171 Å solar image](https://sdo.gsfc.nasa.gov/assets/img/latest/latest_1024_0171.jpg) courtesy of NASA/SDO and the AIA, EVE, and HMI science teams. The link updates over time.
+- [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/) provides the historical states. Query URLs are in the bundled JSON.
+
+
+- Legacy Earth surface map from [Three.js examples](https://threejs.org/examples/textures/planets/earth_atmos_2048.jpg). The Three.js license is in art/three-license.txt.
 - Moon surface map from [NASA Scientific Visualization Studio, CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/), Ernie Wright, NASA Goddard, LRO/LROC, Arizona State University. [Source texture](https://svs.gsfc.nasa.gov/vis/a000000/a004700/a004720/lroc_color_2k.jpg).
 - The Sun is a stylized procedural texture generated with art/sun.py.
 - See [NASA on lunar phases](https://science.nasa.gov/moon/top-moon-questions/), [Moon facts](https://science.nasa.gov/moon/facts/) and [JPL planetary parameters](https://ssd.jpl.nasa.gov/planets/phys_par.html).

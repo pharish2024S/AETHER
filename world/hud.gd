@@ -20,6 +20,20 @@ var body_label: Label
 var body_info: Label
 var flight: Label
 var instructions: Label
+var mode_title: Label
+var clock_source: Label
+var mode_button_nasa: Button
+var scout_controls: Array[Node] = []
+var nasa_controls: Array[Node] = []
+var solar_image: TextureRect
+var image_button: Button
+var refresh_button: Button
+var shadow_button: Button
+var image_state: Label
+var download: HTTPRequest
+var cooldown_until := 0
+var fetching := false
+const SDO := "https://sdo.gsfc.nasa.gov/assets/img/latest/latest_1024_0171.jpg"
 var map_labels: Array[Label] = []
 
 func block(bg: Color, radius: int = 8) -> StyleBoxFlat:
@@ -73,9 +87,11 @@ func setup(sim) -> void:
     size = Vector2(1200,750)
     mouse_filter = Control.MOUSE_FILTER_IGNORE
     label_at(35,25,"A E T H E R",24)
-    label_at(192,33,"01    /    JOVIAN SYSTEM",14,SOFT)
+    mode_title = label_at(192,33,"01    /    JOVIAN SYSTEM",14,SOFT)
     button_at(505,20,190,43,"Earth and Moon    T",app.toggle_system)
-    label_at(890,32,"SIMULATED ORBITS    /    NO REAL DATES",13,GOLD)
+    mode_button_nasa = button_at(707,20,155,43,"NASA data    N",app.toggle_observatory,true)
+    mode_button_nasa.disabled = app.ephemeris.series.is_empty()
+    clock_source = label_at(890,32,"SIMULATED ORBITS    /    NO REAL DATES",13,GOLD)
     label_at(35,118,"DESTINATIONS",13,MINT)
     body_label = label_at(35,148,"Jupiter",34)
     body_info = label_at(35,200,"Equatorial radius   71,492 km",14,SOFT)
@@ -90,6 +106,7 @@ func setup(sim) -> void:
     label_at(35,527,"CAMERA",13,MINT)
     flight = label_at(35,555,"",15)
     mode_button = button_at(35,589,174,39,"Free flight   F",app.toggle_view)
+    var first := get_child_count()
     panel(915,117,252,441)
     label_at(933,135,"A T L A S    /    SCOUT",14,MINT)
     label_at(933,164,"Double transits",23)
@@ -100,6 +117,8 @@ func setup(sim) -> void:
         result_buttons.append(b)
     button_at(933,445,216,42,"Scan from now   R",app.search,true)
     status = label_at(933,501,"",13,SOFT)
+    scout_controls = get_children().slice(first)
+    _setup_nasa()
     active = label_at(0,546,"",17,MINT)
     active.size.x = 496
     active.position.x = 352
@@ -134,6 +153,9 @@ func show_report(report: Dictionary, saved: bool) -> void:
 
 func refresh() -> void:
     time_label.text = System.stamp(app.day)
+    if app.dated:
+        var seconds := floori(app.day * 86400.0)
+        time_label.text = "%02d:%02d:%02d" % [seconds/3600, (seconds/60)%60, seconds%60]
     pause_button.text = "Play" if app.paused else "Pause"
     speed_label.text = "%.1f min / sec" % (app.SPEEDS[app.rate]*1440)
     flight.text = "Orbit camera" if app.watching else "Flight   /   %.2f radii/s" % app.fly_speed
@@ -157,6 +179,13 @@ func refresh() -> void:
         elif app.can_orbit_arrival():
             flight.text = "Orbit camera"
             instructions.text = "Right drag   Orbit      /      Wheel   Zoom      /      F   Free flight      /      O   Jupiter observer"
+    if app.dated:
+        if solar_image.visible:
+            body_label.text = "Sun"
+            body_info.text = "SDO   /   AIA 171 Å"
+            instructions.text = "Esc   Close solar image      /      N   Exit NASA data"
+        instructions.text = instructions.text.replace("O   Jupiter observer","O   Exit NASA")
+        refresh_button.disabled = fetching or Time.get_ticks_msec() < cooldown_until
     queue_redraw()
 
 func _draw() -> void:
@@ -186,3 +215,76 @@ func _draw() -> void:
         draw_circle(foot,2,MINT)
         tag.position = foot + Vector2(-tag.size.x*0.5,-25 if dy < 0 else 4)
         tag.visible = true
+
+func _setup_nasa() -> void:
+    solar_image = TextureRect.new()
+    download = HTTPRequest.new()
+    var first := get_child_count()
+    panel(915,117,252,477)
+    label_at(933,135,"A T L A S    /    J P L",14,MINT)
+    label_at(933,162,"Shadow watch",21)
+    label_at(933,198,"Jupiter   /   2 min samples",14,SOFT)
+    shadow_button = button_at(933,229,216,43,"Scanning",app.view_shadow,true)
+    label_at(933,297,"N A S A    /    S D O",14,MINT)
+    label_at(933,322,"Solar imager",21)
+    label_at(933,361,"AIA 171 Å   •   Ultraviolet",14,SOFT)
+    image_state = label_at(933,392,"Bundled observation\n28 Dec 2026   02:46 UT",14,SOFT)
+    image_button = button_at(933,450,216,40,"View solar disk",toggle_image)
+    refresh_button = button_at(933,500,216,40,"Fetch latest image",_fetch_sun)
+    label_at(933,554,"Image has its own clock",13,GOLD)
+    solar_image.position = Vector2(336,102)
+    solar_image.size = Vector2(528,528)
+    solar_image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    solar_image.texture = load("res://assets/nasa/sdo_171.jpg")
+    add_child(solar_image)
+    nasa_controls = get_children().slice(first)
+    for item in nasa_controls:
+        item.visible = false
+    download.timeout = 14.0
+    download.body_size_limit = 4194304
+    download.max_redirects = 0
+    add_child(download)
+    download.request_completed.connect(_sun_received)
+
+func show_mode() -> void:
+    for item in scout_controls:
+        item.visible = not app.dated
+    for item in nasa_controls:
+        item.visible = app.dated
+    solar_image.visible = false
+    image_button.text = "View solar disk"
+    if app.dated:
+        var event: Dictionary = app.ephemeris.scan()
+        shadow_button.disabled = event.is_empty()
+        shadow_button.text = "No crossing today" if event.is_empty() else "%s shadow   /   %s" % [str(event.id).capitalize(),event.time]
+        mode_title.text = "JPL    /    HORIZONS"
+        clock_source.text = "JPL   /   " + app.ephemeris.date + "   UT"
+        mode_button_nasa.text = "Sandbox    N"
+    else:
+        for i in result_buttons.size():
+            result_buttons[i].visible = i < app.report.events.size()
+        mode_title.text = "01    /    JOVIAN SYSTEM"
+        clock_source.text = "SIMULATED ORBITS    /    NO REAL DATES"
+        mode_button_nasa.text = "NASA data    N"
+
+func toggle_image() -> void:
+    solar_image.visible = not solar_image.visible
+    image_button.text = "Close solar disk" if solar_image.visible else "View solar disk"
+
+func _fetch_sun() -> void:
+    if fetching or Time.get_ticks_msec() < cooldown_until:
+        return
+    cooldown_until = Time.get_ticks_msec()+60000
+    image_state.text = "Contacting NASA SDO…"
+    fetching = download.request(SDO) == OK
+    if not fetching:
+        image_state.text = "Offline. Image unchanged."
+
+func _sun_received(result: int, code: int, _headers: PackedStringArray, data: PackedByteArray) -> void:
+    fetching = false
+    var image := Image.new()
+    if result != HTTPRequest.RESULT_SUCCESS or code != 200 or image.load_jpg_from_buffer(data) != OK or image.get_size() != Vector2i(1024,1024):
+        image_state.text = "No update from SDO.\nImage unchanged."
+        return
+    solar_image.texture = ImageTexture.create_from_image(image)
+    image_state.text = "Retrieved " + Time.get_time_string_from_system(true) + " UTC\nSee image for capture time"

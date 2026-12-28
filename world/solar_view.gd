@@ -1,5 +1,6 @@
 extends Node3D
 ## Camera and relative positions for the Earth-centered frame.
+const PlanetLight = preload("res://world/planet_light.gd")
 const Model = preload("res://world/solar.gd")
 const PanelUI = preload("res://world/solar_ui.gd")
 const NavigationController = preload("res://world/navigation_controller.gd")
@@ -39,6 +40,7 @@ func setup(sim, layer: CanvasLayer) -> void:
         sphere.material = mat
         obj.mesh = sphere
         add_child(obj)
+        PlanetLight.setup(obj,Model.NAMES[i].to_lower())
         bodies.append(obj)
     layer.add_child(panel)
     panel.setup(self)
@@ -142,6 +144,7 @@ func sync() -> void:
     bodies[1].rotation.y = Model.moon_angle(t)+PI
     bodies[2].rotation.y = fposmod(TAU*t/25.0,TAU)
     light.look_at(-bodies[2].position,Vector3.UP)
+    PlanetLight.solar(bodies,t)
     var navigation_free: bool = app.navigation.mode == NavigationController.Mode.FREE and app.navigation.camera == camera
     if navigation_free:
         # The Moon and Sun move in this Earth-centered model. Carry the

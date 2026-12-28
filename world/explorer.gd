@@ -13,6 +13,13 @@ const TravelController = preload("res://world/travel_controller.gd")
 const TravelHUD = preload("res://world/travel_hud.gd")
 const Catalog = preload("res://world/celestial_catalog.gd")
 const Coordinates = preload("res://world/precision.gd")
+const PlanetLight = preload("res://world/planet_light.gd")
+const Observation = preload("res://world/observation_context.gd")
+const Modes = preload("res://world/simulation_mode.gd")
+const Horizons = preload("res://world/horizons.gd")
+var ephemeris := Horizons.new()
+var dated := false
+var previous_state: Dictionary = {}
 var earth_mode := false
 var solar: SolarView
 var sun := DirectionalLight3D.new()
@@ -99,10 +106,15 @@ func make_body(title: String, radius: float) -> MeshInstance3D:
     return body
 
 func search() -> void:
+    if dated:
+        return
     report = Scout.run(day)
     ui.show_report(report, Scout.save(report))
 
 func observe() -> void:
+    if dated:
+        toggle_observatory()
+        return
     # O, Home and ATLAS replays all restore the Jupiter-local scene.
     if travel.is_traveling():
         travel.cancel()
@@ -192,7 +204,7 @@ func travel_focus(index: int) -> void:
     travel_to_selected()
 
 func jump(index: int) -> void:
-    if index >= report.events.size():
+    if dated or index >= report.events.size():
         return
     observe()
     replay = report.events[index]
@@ -211,6 +223,9 @@ func play_event() -> void:
     update_bodies()
 
 func home() -> void:
+    if dated:
+        frame_observation("earth",0.0)
+        return
     replay = {}
     day = 0.0
     rate = 1
@@ -220,6 +235,8 @@ func home() -> void:
     search()
 
 func toggle_pause() -> void:
+    if dated and day >= 1.0:
+        frame_observation("earth",0.0)
     paused = not paused
     if not paused and not replay.is_empty() and day >= replay.end:
         replay = {}
@@ -237,7 +254,12 @@ func update_bodies() -> void:
     var previous: Coordinates.Coordinate
     if not anchor.is_empty():
         previous = simulation.position_of(anchor)
-    simulation.set_time(day * Simulation.SECONDS_PER_DAY)
+    if dated:
+        simulation.time_seconds = day * Simulation.SECONDS_PER_DAY
+        ephemeris.apply(simulation,day)
+        simulation.context.requested_unix_seconds = simulation.observation_unix_seconds()
+    else:
+        simulation.set_time(day * Simulation.SECONDS_PER_DAY)
     if navigation.camera == camera:
         if not anchor.is_empty():
             var shift: Coordinates.Coordinate = simulation.position_of(anchor).subtract(previous)
@@ -251,6 +273,8 @@ func update_bodies() -> void:
         _update_unified_meshes()
 
 func toggle_system() -> void:
+    if dated:
+        toggle_observatory()
     if travel.is_traveling():
         travel.cancel()
     travel_hud.refresh()
@@ -287,6 +311,9 @@ func _process(delta: float) -> void:
         return
     if not paused:
         day += SPEEDS[rate] * delta
+        if dated and day >= 1.0:
+            day = 1.0
+            paused = true
         if not replay.is_empty() and day >= replay.end:
             day = replay.end
             paused = true
@@ -310,6 +337,15 @@ func _process(delta: float) -> void:
     travel_hud.visible = ui.visible and travel.is_traveling()
 
 func _unhandled_input(event: InputEvent) -> void:
+    if not earth_mode and event is InputEventKey and event.pressed and not event.echo:
+        if event.keycode == KEY_N:
+            toggle_observatory()
+            return
+        if ui.solar_image.visible and event.keycode == KEY_ESCAPE:
+            ui.toggle_image()
+            return
+    if not earth_mode and ui.solar_image.visible:
+        return
     if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_T:
         toggle_system()
         return
@@ -422,6 +458,8 @@ func select_destination(body_id: String) -> void:
         selected_destination_id = body_id
 
 func travel_destination(body_id: String) -> void:
+    if ui.solar_image.visible:
+        ui.toggle_image()
     select_destination(body_id)
     travel_to_selected()
 
@@ -451,8 +489,8 @@ func _create_unified_meshes() -> void:
         var sphere := SphereMesh.new()
         sphere.radius = 1.0
         sphere.height = 2.0
-        sphere.radial_segments = 64 if id in ["sun", "earth", "jupiter"] else 32
-        sphere.rings = 32 if id in ["sun", "earth", "jupiter"] else 16
+        sphere.radial_segments = 96 if id in ["sun", "earth", "jupiter"] else 64
+        sphere.rings = 48 if id in ["sun", "earth", "jupiter"] else 32
         var material := StandardMaterial3D.new()
         var texture_path: String = str(Catalog.get_body(id).get("rendering", {}).get("texture", ""))
         if texture_path != "":
@@ -465,6 +503,7 @@ func _create_unified_meshes() -> void:
         body.mesh = sphere
         body.visible = false
         add_child(body)
+        PlanetLight.setup(body,id)
         unified_meshes[id] = body
 
 func _set_unified_mesh_visibility(enabled: bool) -> void:
@@ -484,6 +523,7 @@ func _update_unified_meshes() -> void:
         var mesh: MeshInstance3D = unified_meshes[id]
         mesh.position = navigation.coordinate_to_scene(physical)
         var visual_radius: float = radius / navigation.render_scale_km
+        PlanetLight.update(mesh,id,day,simulation)
         mesh.scale = Vector3.ONE * visual_radius
         var clearance := camera.position.distance_to(mesh.position) - visual_radius
         closest_surface = minf(closest_surface, maxf(clearance, 0.0))
@@ -501,3 +541,69 @@ func _update_travel_render_frame(position: Coordinates.Coordinate,
     var scale: float = maxf(radius_km / 0.85, distance / 20.0)
     navigation.set_render_frame(position, scale)
     _update_unified_meshes()
+
+func toggle_observatory() -> void:
+    if earth_mode or ephemeris.series.is_empty():
+        return
+    ui.solar_image.visible = false
+    if dated:
+        dated = false
+        day = previous_state.day
+        rate = previous_state.rate
+        paused = previous_state.paused
+        selected_destination_id = previous_state.destination
+        replay = previous_state.replay
+        simulation.set_observation_context(previous_state.context)
+        simulation.set_time(day * Simulation.SECONDS_PER_DAY)
+        observe()
+        update_bodies()
+    else:
+        previous_state = {"day":day,"rate":rate,"paused":paused,"replay":replay,
+            "destination":selected_destination_id, "context":simulation.context}
+        var history := Observation.new()
+        history.mode = Modes.Mode.HISTORICAL
+        history.epoch_unix_seconds = Time.get_unix_time_from_datetime_string(ephemeris.date+"T00:00:00")
+        history.requested_unix_seconds = history.epoch_unix_seconds
+        history.epoch_label = "JPL Horizons / " + ephemeris.date
+        history.offline_fallback = false
+        simulation.set_observation_context(history)
+        replay = {}
+        dated = true
+        ui.visible = true
+        rate = 1
+        frame_observation("earth",0.0)
+    ui.show_mode()
+    ui.refresh()
+
+func view_shadow() -> void:
+    if dated and not ephemeris.best.is_empty():
+        frame_observation("jupiter",ephemeris.best.day)
+        paused = true
+
+func frame_observation(id: String, epoch_day: float) -> void:
+    # A discrete epoch change needs a new local frame. Normal destination
+    # buttons still use continuous camera travel within that epoch.
+    travel.cancel()
+    navigation.exit_free()
+    if ui.solar_image.visible:
+        ui.toggle_image()
+    day = clampf(epoch_day,0.0,1.0)
+    paused = false
+    simulation.time_seconds = day * Simulation.SECONDS_PER_DAY
+    ephemeris.apply(simulation,day)
+    var center: Coordinates.Coordinate = simulation.position_of(id)
+    var radius: float = Catalog.get_body(id).physical.radius_km
+    var light_dir := -center.to_vector3().normalized()
+    var angle := 1.08 if id == "earth" else 0.29
+    var normal := light_dir.rotated(Vector3.UP, angle)
+    camera.set_perspective(56.0,0.003,350.0)
+    camera.position = normal * travel.arrival_distance_for_radius(1.0,56.0)
+    camera.look_at(Vector3.ZERO,Vector3.UP)
+    navigation.configure_frame(camera,radius,camera.position,center,_unified_navigation_bodies())
+    unified_rendering_active = true
+    watching = true
+    travel_destination(id)
+    travel.tick(travel.duration_seconds)
+    navigation.update_bodies(_unified_navigation_bodies())
+    navigation.select_context_speed()
+    update_bodies()

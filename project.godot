@@ -10,8 +10,9 @@ config_version=5
 
 [application]
 
-config/name="Aether - Orbits"
-run/main_scene="res://main.tscn"
+config/name="AETHER Observatory - Worlds 1.2"
+config/version="1.2"
+run/main_scene="res://observatory.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 run/max_fps=60
 

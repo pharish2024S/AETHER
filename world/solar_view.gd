@@ -1,5 +1,6 @@
 extends Node3D
 ## Camera and relative positions for the Earth-centered frame.
+const PlanetLight = preload("res://world/planet_light.gd")
 const Model = preload("res://world/solar.gd")
 const PanelUI = preload("res://world/solar_ui.gd")
 const NavigationController = preload("res://world/navigation_controller.gd")
@@ -35,10 +36,11 @@ func setup(sim, layer: CanvasLayer) -> void:
             mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
             mat.albedo_texture = load("res://assets/sun.png")
         else:
-            mat.albedo_texture = load("res://assets/" + obj.name.to_lower() + ".jpg")
+            mat.albedo_texture = load(PlanetLight.Catalog.get_body(obj.name.to_lower()).rendering.texture)
         sphere.material = mat
         obj.mesh = sphere
         add_child(obj)
+        PlanetLight.setup(obj,Model.NAMES[i].to_lower())
         bodies.append(obj)
     layer.add_child(panel)
     panel.setup(self)
@@ -135,13 +137,24 @@ func tick(delta: float) -> void:
 
 func sync() -> void:
     var t: float = app.day
+    var old_center := bodies[target].position
     for i in 3:
         bodies[i].position = Model.position(i,t)
     bodies[0].basis = Basis(Vector3.BACK,deg_to_rad(-23.44))*Basis(Vector3.UP,fposmod(TAU*t/Model.DAY,TAU))
     bodies[1].rotation.y = Model.moon_angle(t)+PI
     bodies[2].rotation.y = fposmod(TAU*t/25.0,TAU)
     light.look_at(-bodies[2].position,Vector3.UP)
+    PlanetLight.solar(bodies,t)
     var navigation_free: bool = app.navigation.mode == NavigationController.Mode.FREE and app.navigation.camera == camera
+    if navigation_free:
+        # The Moon and Sun move in this Earth-centered model. Carry the
+        # camera by the same displacement without adding pilot velocity.
+        var shift := bodies[target].position - old_center
+        var eye: Coordinates.Coordinate = app.navigation.position_km
+        var scale_km: float = app.navigation.render_scale_km
+        eye.x += shift.x * scale_km
+        eye.y += shift.y * scale_km
+        eye.z += shift.z * scale_km
     if app.navigation.camera == camera:
         for i in 3:
             app.navigation.update_body_position_scene(i, bodies[i].position)

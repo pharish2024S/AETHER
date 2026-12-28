@@ -1,3 +1,9 @@
+# Observatory additions
+
+The following Phase 3A notes describe the original sandbox. In observatory mode, `world/horizons.gd` supplies the historical position layer. It loads 25 states per body from a single UT day. Cubic Hermite interpolation uses velocities in km/s and a 3600-second interval. Coordinates map from J2000 ecliptic (X, Y, Z) to (X, Z, −Y) and stay in double precision until camera-relative subtraction. The observing day is bounded and the sandbox clock is restored on exit.
+
+The shadow scan ranks geometric intersections with a spherical Jupiter. The shaders use the Sun direction, angular radius and relative positions of nearby occluders to approximate illumination. They omit light travel time, measured pole orientation, weather evolution and observer-specific visibility. The SDO viewer is independent of the simulation. It keeps its latest successful image in memory. Tests in `tests/observatory.gd` exercise the clock, camera, geometric search, lighting and fallback behavior without internet access.
+
 # AETHER Phase 3A architecture
 
 ## Scope

@@ -4,6 +4,8 @@ class_name AetherNavigationSettings
 const Navigation = preload("res://world/navigation_controller.gd")
 const SETTINGS_PATH := "user://aether_navigation.cfg"
 
+signal detail_changed(enabled: bool)
+var detail: CheckButton
 var controller: AetherNavigationController
 var travel_controller
 var auto_speed_toggle: CheckButton
@@ -20,6 +22,7 @@ const DEFAULTS := {
     "scroll_sensitivity": 1.0,
     "travel_minimum_seconds": 2.0,
     "travel_maximum_seconds": 30.0,
+    "surface_detail": true,
     "auto_speed_enabled": true
 }
 
@@ -47,7 +50,7 @@ func _build_interface() -> void:
     margin.add_child(column)
 
     var title := Label.new()
-    title.text = "CAMERA SETTINGS  [F4]"
+    title.text = "CAMERA & GRAPHICS  [F4]"
     title.add_theme_font_size_override("font_size", 15)
     column.add_child(title)
 
@@ -74,10 +77,21 @@ func _build_interface() -> void:
     auto_speed_toggle.toggled.connect(_on_auto_speed_toggled)
     column.add_child(auto_speed_toggle)
 
+    detail = CheckButton.new()
+    detail.text = "Fine terrain & solar effects"
+    detail.button_pressed = bool(_settings.surface_detail)
+    detail.toggled.connect(_change_detail)
+    column.add_child(detail)
+
     var reset := Button.new()
     reset.text = "Reset to defaults"
     reset.pressed.connect(_reset_defaults)
     column.add_child(reset)
+
+func _change_detail(enabled: bool) -> void:
+    _settings.surface_detail = enabled
+    detail_changed.emit(enabled)
+    _save_settings()
 
 func _add_slider(parent: VBoxContainer, label_text: String, key: String,
         minimum: float, maximum: float, step: float, decimals: int) -> void:
@@ -125,6 +139,7 @@ func _reset_defaults() -> void:
     for key in _sliders:
         _sliders[key].value = float(_settings[key])
     auto_speed_toggle.button_pressed = true
+    detail.button_pressed = true
     controller.apply_settings(_settings)
     controller.set_auto_speed_enabled(true)
     _apply_travel_settings()

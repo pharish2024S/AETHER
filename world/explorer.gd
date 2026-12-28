@@ -49,6 +49,7 @@ var unified_meshes: Dictionary = {}
 var unified_rendering_active := false
 var _body_records: Array[Dictionary] = []
 var active_mesh_count := 0
+var system_map := preload("res://world/system_map.gd").new()
 var directory := preload("res://world/moon_browser.gd").new()
 
 func _ready() -> void:
@@ -89,6 +90,8 @@ func _ready() -> void:
     travel_hud.setup(travel)
     layer.add_child(directory)
     directory.setup(self)
+    layer.add_child(system_map)
+    system_map.setup(self)
     travel.configure(navigation, camera, _travel_target, _unified_navigation_bodies,
         _update_travel_render_frame)
     _create_unified_meshes()
@@ -340,7 +343,7 @@ func toggle_system() -> void:
         search()
 
 func _process(delta: float) -> void:
-    if directory.visible:
+    if directory.visible or system_map.visible:
         return
     if earth_mode:
         solar.tick(delta)
@@ -378,7 +381,10 @@ func _process(delta: float) -> void:
     travel_hud.visible = ui.visible and travel.is_traveling()
 
 func _unhandled_input(event: InputEvent) -> void:
-    if directory.visible:
+    if directory.visible or system_map.visible:
+        return
+    if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_B:
+        system_map.open()
         return
     if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_M:
         directory.open()
@@ -609,7 +615,10 @@ func _update_unified_meshes() -> void:
         if show_body:
             active_mesh_count += 1
             PlanetLight.update(mesh,id,day,simulation)
-            mesh.scale = Vector3.ONE * radius
+            var body: Dictionary = Catalog.get_body(id)
+            var shape_values: Array = body.get("rendering", {}).get("shape_scale", [1.0, 1.0, 1.0])
+            var shape := Vector3(float(shape_values[0]), float(shape_values[1]), float(shape_values[2]))
+            mesh.scale = shape * radius
     # A system-wide far plane becomes infinite at moon scale on float32
     # projections. Keep a local depth range even when the Sun is far away.
     # During a long flight the destination is at most 20 render units away.

@@ -141,6 +141,7 @@ func setup(sim) -> void:
     button_at(620,650,49,40,"]",app.change_rate.bind(1))
     speed_label = label_at(687,660,"",15,MINT)
     button_at(828,650,102,40,"Reset",app.home)
+    button_at(967,665,200,39,"System map    B",app.system_map.open,true)
     instructions = label_at(100,716,"",14,SOFT)
     instructions.size.x = 1000
     instructions.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

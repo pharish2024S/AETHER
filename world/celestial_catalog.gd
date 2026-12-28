@@ -111,6 +111,30 @@ const BASE := {
             "mean_anomaly_at_epoch_rad": -1.74680915088, "orbital_period_seconds": 5200329600.0000},
         "rendering": {"texture": "res://assets/planets/neptune.jpg", "radius_scale": 1.0},
         "scientific": {"source": "JPL approximate elements and IAU poles", "approximation": "fixed Kepler ellipse and spin axis", "initial_conditions": "synthetic epoch"}
+    },
+    "ceres": {
+        "name": "Ceres", "classification": "dwarf_planet", "parent_id": "sun",
+        "physical": {"radius_km": 481.0, "mass_kg": 9.3835e20,
+            "rotational_period_seconds": 32667.0, "axial_tilt_deg": 4.0},
+        "orbit": {"semi_major_axis_km": 413884567.3, "eccentricity": 0.0798994910,
+            "inclination_deg": 10.5861618, "longitude_ascending_node_deg": 80.2472471,
+            "argument_of_periapsis_deg": 73.0662881, "mean_anomaly_at_epoch_rad": 5.545,
+            "orbital_period_seconds": 145225506.8},
+        "rendering": {"texture": "res://assets/nasa/ceres_pia20354.jpg", "radius_scale": 1.0,
+            "shape_scale": [1.0, 1.0, 0.927], "illustrated": false},
+        "scientific": {"source": "NASA/JPL Horizons API and Dawn", "approximation": "offline sandbox uses the JPL osculating elements at 2020-01-01 TDB; dated mode uses the bundled Horizons vectors", "initial_conditions": "JPL Horizons 2026-12-27 UT"}
+    },
+    "vesta": {
+        "name": "Vesta", "classification": "asteroid", "parent_id": "sun",
+        "physical": {"radius_km": 285.0, "mass_kg": 2.5908e20,
+            "rotational_period_seconds": 19231.66, "axial_tilt_deg": 29.0},
+        "orbit": {"semi_major_axis_km": 353205504.5, "eccentricity": 0.0902711615,
+            "inclination_deg": 7.1439037, "longitude_ascending_node_deg": 103.6990038,
+            "argument_of_periapsis_deg": 151.3848929, "mean_anomaly_at_epoch_rad": 2.371,
+            "orbital_period_seconds": 114489391.2},
+        "rendering": {"texture": "res://assets/nasa/vesta_pia17037.jpg", "radius_scale": 1.0,
+            "shape_scale": [1.0, 1.0, 0.8035], "illustrated": false},
+        "scientific": {"source": "NASA/JPL Horizons API and Dawn", "approximation": "offline sandbox uses the JPL osculating elements at 2020-01-01 TDB; dated mode uses the bundled Horizons vectors", "initial_conditions": "JPL Horizons 2026-12-27 UT"}
     }
 }
 

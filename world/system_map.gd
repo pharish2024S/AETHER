@@ -1,0 +1,313 @@
+extends ColorRect
+
+const Chart = preload("res://world/orbit_chart.gd")
+const Belt = preload("res://world/belt_snapshot.gd")
+const IDS := ["sun","mercury","venus","earth","mars","jupiter","saturn","uranus","neptune"]
+const ASTEROID_IDS := ["ceres", "vesta"]
+const COLORS := ["ffca70","c5b7ab","eab37c","74c0ff","fc8866","e6bb97","edce91","86e1e5","7895ff"]
+const MINT := Color("79e6cf")
+const INK := Color("ecf3fc")
+const SOFT := Color("a9bed6")
+const AU := 149597870.7
+var app
+var chart := Chart.new()
+var belt := Belt.new()
+var positions: Dictionary = {}
+var trace := PackedVector3Array()
+var paths: Dictionary = {}
+var world_points: Dictionary = {}
+var fits: Dictionary = {}
+var play: Button
+var back: Button
+var tilt_button: Button
+var preview_days := 0.0
+var playing := false
+var accumulated := 0.0
+var base_label := ""
+var snapshot: Dictionary = {}
+var featured: Dictionary = {}
+var buttons: Dictionary = {}
+var selected := "earth"
+var rock := -1
+var fly: Button
+var scout: Button
+var source: Label
+var title: Label
+var info: Label
+var badge: Label
+var scout_info: Label
+var restore_mouse := false
+
+func _label(x: int,y: int,caption: String,px: int,tint: Color) -> Label:
+    var label := Label.new()
+    label.position = Vector2(x,y)
+    label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    label.text = caption
+    label.add_theme_font_size_override("font_size",px)
+    label.add_theme_color_override("font_color",tint)
+    add_child(label)
+    return label
+
+func _button(x:int,y:int,w:int,h:int,caption:String,action:Callable,primary:=false) -> Button:
+    var button := Button.new()
+    button.focus_mode = Control.FOCUS_NONE
+    button.add_theme_font_size_override("font_size",15)
+    for state in ["normal","hover","pressed","disabled"]:
+        var bg := Color("122137") if state=="normal" else Color("243e55")
+        if primary:
+            bg = MINT if state=="normal" else Color("b2f5e7")
+        if state=="disabled":
+            bg = Color("17283b")
+        button.add_theme_stylebox_override(state,app.ui.block(bg))
+    for key in ["font_color","font_hover_color","font_pressed_color"]:
+        button.add_theme_color_override(key,Color("09201f") if primary else INK)
+    button.add_theme_color_override("font_disabled_color",SOFT)
+    button.position = Vector2(x,y)
+    button.size = Vector2(w,h)
+    button.text = caption
+    button.pressed.connect(action)
+    add_child(button)
+    return button
+
+func setup(explorer) -> void:
+    app = explorer
+    size = Vector2(1200,750)
+    color = Color("070f1d")
+    hide()
+    _label(34,20,"A E T H E R    /    SOLAR SYSTEM",16,MINT)
+    source = _label(34,48,"",14,SOFT)
+    tilt_button = _button(364,24,120,40,"Tilt    R",toggle_tilt)
+    _button(496,24,116,40,"Full system",preset.bind(7.0))
+    _button(621,24,104,40,"Inner",preset.bind(142.0))
+    _button(734,24,111,40,"Main belt",preset.bind(67.0))
+    _button(854,24,48,40,"−",chart.zoom_center.bind(0.67))
+    _button(911,24,48,40,"+",chart.zoom_center.bind(1.5))
+    _button(1016,24,150,40,"Close    Esc",close)
+    _label(34,96,"D E S T I N A T I O N S",12,SOFT)
+    for i in IDS.size():
+        var id: String = IDS[i]
+        var b := _button(32,126+41*i,208,35,"    "+id.capitalize(),choose.bind(id))
+        b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+        buttons[id] = b
+        _label(44,130+41*i,"●",16,Color(COLORS[i]))
+    _label(34,520,"A T L A S   /   M A R S",13,MINT)
+    scout_info = _label(34,547,"",14,SOFT)
+    scout = _button(32,596,208,38,"Locate nearest",_locate)
+    chart.position = Vector2(262,88)
+    chart.size = Vector2(904,500)
+    chart.clip_contents = true
+    chart.map = self
+    add_child(chart)
+    play = _button(262,599,124,36,"Play   5 d/s",toggle_play)
+    back = _button(394,599,84,36,"Reset",reset_time)
+    for name in ["Ceres","Pallas","Vesta","Hygiea"]:
+        var x := 486+172*featured.size()
+        featured[name] = _button(x,599,164,36,name,inspect_name.bind(name))
+    _label(34,668,"Wheel to zoom   /   Drag to pan",13,SOFT)
+    _label(34,696,"Right drag to rotate",13,SOFT)
+    badge = _label(282,660,"",12,MINT)
+    title = _label(282,684,"",23,INK)
+    info = _label(640,664,"",15,SOFT)
+    fly = _button(952,666,214,50,"Fly",launch,true)
+
+func open() -> void:
+    if visible or app.directory.visible or app.earth_mode or app.travel.is_traveling() or app.navigation_settings.visible or app.ui.solar_image.visible:
+        return
+    restore_mouse = Input.mouse_mode==Input.MOUSE_MODE_CAPTURED
+    app.navigation.stop()
+    Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+    fits.clear()
+    paths.clear()
+    for id in IDS + ASTEROID_IDS:
+        var point = app.simulation.position_of(id)
+        world_points[id] = Vector3(point.x/AU,point.y/AU,point.z/AU)
+        if id!="sun":
+            var fit := preload("res://world/map_orbit.gd").new()
+            fit.setup(app,id)
+            fits[id] = fit
+            paths[id] = fit.outline()
+    snapshot = world_points.duplicate()
+    var jd := 2461200.5 + float(app.day)
+    source.text = "Sandbox    /    Simulated day %.2f" % app.day
+    if app.dated:
+        jd = 2440587.5 + app.simulation.observation_unix_seconds()/86400.0
+        source.text = "JPL Horizons    /    "+app.simulation.context.utc_timestamp(app.simulation.observation_unix_seconds()).replace("T"," ")+" UT"
+    belt.sample(jd,app.simulation.position_of("mars"))
+    base_label = source.text
+    preview_days = 0.0
+    accumulated = 0.0
+    back.disabled = true
+    belt.prepare_preview()
+    for label in featured:
+        featured[label].disabled = false if label.to_lower() in ASTEROID_IDS else not belt.feature_index.has(label)
+    scout.disabled = belt.nearest<0
+    scout_info.text = "No belt data" if scout.disabled else "Nearest in this sample\n%.4f AU from Mars" % belt.distance
+    var id: String = app.selected_destination_id
+    if id not in IDS:
+        id = app.Catalog.get_body(id).get("parent_id","sun")
+    chart.reset()
+    chart.orient(0.0,0.0)
+    show()
+    choose(id if id in IDS else "sun",false)
+    playing = true
+    play.text = "Pause"
+
+func close() -> void:
+    reset_time()
+    if restore_mouse:
+        Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+    hide()
+
+func _input(event: InputEvent) -> void:
+    if not visible or not event is InputEventKey or not event.pressed or event.echo:
+        return
+    if event.keycode in [KEY_ESCAPE,KEY_B]:
+        close()
+    elif event.keycode == KEY_R:
+        toggle_tilt()
+    elif event.keycode == KEY_SPACE:
+        toggle_play()
+    elif event.keycode == KEY_ENTER:
+        launch()
+    get_viewport().set_input_as_handled()
+
+func preset(px:float) -> void:
+    chart.frame(Vector2.ZERO,px)
+
+func choose(id:String,reveal:=true) -> void:
+    if id not in IDS and id not in ASTEROID_IDS:
+        return
+    selected = id
+    rock = -1
+    badge.text = "FLIGHT DESTINATION"
+    title.text = id.capitalize()
+    var body: Dictionary = app.Catalog.get_body(id)
+    var radius: float = body.physical.radius_km
+    info.text = "Radius    %d km\nSun distance    %.3f AU" % [roundi(radius),world_points[id].length()]
+    fly.text = "Fly to "+id.capitalize()
+    fly.disabled = false
+    if preview_days>0.0:
+        badge.text = "TIME LAPSE    /    TWO-BODY ESTIMATE"
+    for key in buttons:
+        buttons[key].add_theme_color_override("font_color",MINT if key==id else INK)
+    if reveal:
+        var px := clampf(205.0/maxf(world_points[id].length(),1.5),7.0,145.0)
+        chart.frame(Vector2.ZERO,px)
+    chart.queue_redraw()
+
+func rock_xy(index:int) -> Vector2:
+    var p: Vector3 = belt.points[index]
+    return chart.flatten(p)
+
+func select_rock(index:int) -> void:
+    if index<0 or index>=belt.points.size():
+        return
+    rock = index
+    chart.queue_redraw()
+    for key in buttons:
+        buttons[key].add_theme_color_override("font_color",INK)
+    badge.text = "JPL SBDB    /    ESTIMATED POSITION" if preview_days==0 else "TIME LAPSE    /    TWO-BODY ESTIMATE"
+    title.text = belt.names[index]
+    var orbit: Dictionary = belt.orbits[index]
+    trace.clear()
+    # Draw the selected orbital ellipse, projected along the ecliptic pole.
+    for step in 181:
+        var p = Belt.Math.orbit_position(orbit,orbit.orbital_period_seconds*step/180.0)
+        trace.append(Vector3(p.x/AU,p.y/AU,p.z/AU))
+    info.text = "Sun distance    %.3f AU\nPeriod    %.1f days" % [belt.points[index].length(),orbit.orbital_period_seconds/86400.0]
+    fly.text = "Map only"
+    fly.disabled = true
+
+func inspect_name(label:String) -> void:
+    var body_id := label.to_lower()
+    if body_id in ASTEROID_IDS:
+        choose(body_id)
+        chart.frame(Vector2.ZERO,62.0)
+        return
+    if not belt.feature_index.has(label):
+        return
+    select_rock(belt.feature_index[label])
+    chart.frame(Vector2.ZERO,62.0)
+
+func _locate() -> void:
+    if belt.nearest<0:
+        return
+    select_rock(belt.nearest)
+    var a := rock_xy(rock)
+    var b: Vector2 = positions.mars
+    chart.frame((a+b)*0.5,clampf(350.0/maxf(a.distance_to(b),0.01),60.0,680.0))
+
+func launch() -> void:
+    if not visible or rock>=0:
+        return
+    close()
+    app.ui.visible = true
+    app.travel_destination(selected)
+
+func toggle_tilt() -> void:
+    if chart.tilt!=0 or chart.yaw!=0:
+        chart.orient(0,0)
+    else:
+        chart.orient(0,deg_to_rad(58.0))
+
+func update_projection() -> void:
+    positions.clear()
+    # Keep the established planet marker set stable; Ceres and Vesta are
+    # selected through the featured controls while their orbital paths remain
+    # visible in the chart.
+    for id in IDS:
+        positions[id] = chart.flatten(world_points[id])
+    tilt_button.text = "Top    R" if chart.tilt!=0 or chart.yaw!=0 else "Tilt    R"
+    chart.queue_redraw()
+
+func toggle_play() -> void:
+    if preview_days==0 and not playing:
+        belt.prepare_preview()
+    playing = not playing
+    play.text = "Pause" if playing else "Play   5 d/s"
+    if playing and preview_days==0.0:
+        advance_preview(0.01)
+
+func reset_time() -> void:
+    playing = false
+    accumulated = 0.0
+    play.text = "Play   5 d/s"
+    if preview_days<=0.0:
+        return
+    preview_days = 0.0
+    belt.preview(0.0,Vector3(snapshot.mars.x*AU,snapshot.mars.y*AU,snapshot.mars.z*AU))
+    world_points = snapshot.duplicate()
+    source.text = base_label
+    back.disabled = true
+    scout.disabled = belt.nearest<0
+    scout_info.text = "No belt data" if scout.disabled else "Nearest in this sample\n%.4f AU from Mars" % belt.distance
+    update_projection()
+    if rock>=0:
+        select_rock(rock)
+    else:
+        choose(selected,false)
+
+func advance_preview(days:float) -> void:
+    preview_days += days
+    for id in fits:
+        world_points[id] = fits[id].at(preview_days)
+    var displayed_mars: Vector3 = Vector3(world_points.mars.x*AU,world_points.mars.y*AU,world_points.mars.z*AU)
+    belt.preview(preview_days,displayed_mars)
+    source.text = "Estimate    /    +%.2f days" % preview_days
+    scout.disabled = belt.nearest<0
+    scout_info.text = "Estimated nearest\n%.4f AU from Mars" % belt.distance if not scout.disabled else "No belt data"
+    back.disabled = false
+    fly.disabled = rock>=0
+    fly.text = "Map only" if rock>=0 else "Fly to "+selected.capitalize()
+    var distance: float = belt.points[rock].length() if rock>=0 else world_points[selected].length()
+    badge.text = "TIME LAPSE    /    TWO-BODY ESTIMATE"
+    info.text = "Sun distance    %.3f AU\nPreview    +%.2f days" % [distance,preview_days]
+    update_projection()
+
+func _process(delta:float) -> void:
+    if not visible or not playing:
+        return
+    accumulated += delta
+    if accumulated>=1.0/20.0:
+        advance_preview(5.0*accumulated)
+        accumulated = 0.0

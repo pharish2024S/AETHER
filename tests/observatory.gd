@@ -29,7 +29,7 @@ func run() -> void:
     var original = app.simulation.position_of("earth")
     var atlas_events = app.report.events.duplicate(true)
     var h = app.ephemeris
-    check(h.series.size()==34, "complete Horizons data set")
+    check(h.series.size()==36, "complete Horizons data set")
     for id in Catalog.ids():
         if id == "sun": continue
         for hour in [0,6,12,18,24]:

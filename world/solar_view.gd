@@ -135,6 +135,7 @@ func tick(delta: float) -> void:
 
 func sync() -> void:
     var t: float = app.day
+    var old_center := bodies[target].position
     for i in 3:
         bodies[i].position = Model.position(i,t)
     bodies[0].basis = Basis(Vector3.BACK,deg_to_rad(-23.44))*Basis(Vector3.UP,fposmod(TAU*t/Model.DAY,TAU))
@@ -142,6 +143,15 @@ func sync() -> void:
     bodies[2].rotation.y = fposmod(TAU*t/25.0,TAU)
     light.look_at(-bodies[2].position,Vector3.UP)
     var navigation_free: bool = app.navigation.mode == NavigationController.Mode.FREE and app.navigation.camera == camera
+    if navigation_free:
+        # The Moon and Sun move in this Earth-centered model. Carry the
+        # camera by the same displacement without adding pilot velocity.
+        var shift := bodies[target].position - old_center
+        var eye: Coordinates.Coordinate = app.navigation.position_km
+        var scale_km: float = app.navigation.render_scale_km
+        eye.x += shift.x * scale_km
+        eye.y += shift.y * scale_km
+        eye.z += shift.z * scale_km
     if app.navigation.camera == camera:
         for i in 3:
             app.navigation.update_body_position_scene(i, bodies[i].position)

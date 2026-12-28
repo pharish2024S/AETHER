@@ -21,6 +21,8 @@ var day := 0.0
 var rate := 1
 var paused := false
 var watching := true
+var _observer_pose := Transform3D.IDENTITY
+var _observer_zoom := 4.25
 var fly_speed := 2.0
 var camera := Camera3D.new()
 var planet: MeshInstance3D
@@ -127,6 +129,8 @@ func enter_flight() -> void:
     watching = false
 
 func _prepare_perspective() -> void:
+    _observer_pose = camera.transform
+    _observer_zoom = camera.size
     # The observer camera is orthographic and currently looks at Jupiter's
     # origin. Convert its apparent framing to a perspective distance before
     # changing projection; preserving the old 40-radius position made Jupiter
@@ -150,7 +154,10 @@ func exit_flight() -> void:
         if travel.is_traveling():
             travel.cancel()
         return
-    observe()
+    # F restores the observer the pilot left. O explicitly resets to +Z.
+    camera.set_orthogonal(_observer_zoom, 0.01, 350)
+    camera.transform = _observer_pose
+    navigation.sync_from_camera()
 
 func toggle_view() -> void:
     if earth_mode:
@@ -222,7 +229,8 @@ func change_rate(steps: int) -> void:
 
 func update_bodies() -> void:
     # Move the eye and rendering origin together with Jupiter in local mode,
-    # or with the last arrival until the pilot starts flying again.
+    # or with the last arrival. Manual velocity is relative to that body.
+    # A new trip, system change or O switches out of this frame.
     var anchor := "jupiter"
     if unified_rendering_active:
         anchor = travel.destination_id if travel.progress >= 1.0 else ""
@@ -293,8 +301,6 @@ func _process(delta: float) -> void:
             int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),
             int(Input.is_key_pressed(KEY_E))-int(Input.is_key_pressed(KEY_Q)),
             int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
-        if unified_rendering_active and travel.progress >= 1.0 and not move.is_zero_approx():
-            travel.cancel()
         navigation.tick(delta, move)
     fly_speed = navigation.current_speed_km_s / System.RADIUS_KM
     ui.refresh()
@@ -323,7 +329,7 @@ func _unhandled_input(event: InputEvent) -> void:
             watching = navigation.mode != NavigationController.Mode.FREE
             return
     if watching and unified_rendering_active and event is InputEventMouse:
-        if travel.progress >= 1.0 and _adjust_arrival_view(event):
+        if can_orbit_arrival() and _adjust_arrival_view(event):
             return
         if event is InputEventMouseMotion:
             return
@@ -338,16 +344,16 @@ func _unhandled_input(event: InputEvent) -> void:
         return
     if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_RIGHT:
         if watching:
-            enter_flight()
+            _orbit_around(planet, event.relative)
+            return
         camera.rotation.y -= event.relative.x * 0.004
         camera.rotation.x = clampf(camera.rotation.x-event.relative.y*0.004,-1.55,1.55)
     if event is InputEventMouseButton and event.pressed:
         if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
             var factor := 0.8 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.25
-            if watching:
+            if watching and not unified_rendering_active:
                 camera.size = clampf(camera.size * factor, 0.2, 65.0)
-            else:
-                fly_speed = clampf(fly_speed / factor, 0.01, 60.0)
+
     if event is InputEventKey and event.pressed and not event.echo:
         match event.keycode:
             KEY_SPACE: toggle_pause()
@@ -362,15 +368,32 @@ func _unhandled_input(event: InputEvent) -> void:
             KEY_P: play_event()
             KEY_ESCAPE: ui.visible = true; observe()
 
+func can_orbit_arrival() -> bool:
+    if not unified_rendering_active or travel.progress < 1.0 or not watching:
+        return false
+    # A free-flight pilot may have deliberately aimed away. Hold that view
+    # instead of snapping to a different look direction on the next wheel tick.
+    var body: MeshInstance3D = unified_meshes[travel.destination_id]
+    var offset := camera.position - body.position
+    return offset.normalized().dot(camera.basis.z) > 0.999999 and \
+        offset.length() >= 1.099 * body.scale.x and offset.length() <= 30.001 * body.scale.x
+
+func _orbit_around(body: MeshInstance3D, motion: Vector2) -> void:
+    var offset := camera.position - body.position
+    var yaw := atan2(offset.x, offset.z) - motion.x * 0.005
+    var pitch := clampf(asin(clampf(offset.normalized().y, -1.0, 1.0)) + motion.y * 0.005, -1.55, 1.55)
+    var radial := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
+    camera.position = body.position + radial * offset.length()
+    camera.look_at(body.position, Vector3.UP)
+    navigation.sync_from_camera()
+
 func _adjust_arrival_view(event: InputEventMouse) -> bool:
-    # Orbit the body with an intentional drag. Ordinary pointer motion is inert.
     var body: MeshInstance3D = unified_meshes[travel.destination_id]
     var offset := camera.position - body.position
     if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_RIGHT:
-        var yaw: float = atan2(offset.x, offset.z) - event.relative.x * 0.005
-        var pitch := clampf(asin(clampf(offset.normalized().y, -1.0, 1.0)) + event.relative.y * 0.005, -1.55, 1.55)
-        offset = Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)) * offset.length()
-    elif event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+        _orbit_around(body, event.relative)
+        return true
+    if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
         var factor := 0.9 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 0.9
         var radius := body.scale.x
         offset = offset.normalized() * clampf(offset.length() * factor, radius * 1.1, radius * 30.0)
@@ -452,7 +475,7 @@ func _set_unified_mesh_visibility(enabled: bool) -> void:
         moon.visible = not enabled and not earth_mode
 
 func _update_unified_meshes() -> void:
-    var maximum_distance: float = 350.0
+    var closest_surface := INF
     for body_id in unified_meshes:
         var id: String = str(body_id)
         var physical: Coordinates.Coordinate = simulation.position_of(id)
@@ -462,18 +485,19 @@ func _update_unified_meshes() -> void:
         mesh.position = navigation.coordinate_to_scene(physical)
         var visual_radius: float = radius / navigation.render_scale_km
         mesh.scale = Vector3.ONE * visual_radius
-        maximum_distance = maxf(maximum_distance, mesh.position.length() + visual_radius * 2.0)
-    camera.far = maxf(350.0, maximum_distance * 3.0)
+        var clearance := camera.position.distance_to(mesh.position) - visual_radius
+        closest_surface = minf(closest_surface, maxf(clearance, 0.0))
+    # A system-wide far plane becomes infinite at moon scale on float32
+    # projections. Keep a local depth range even when the Sun is far away.
+    # During a long flight the destination is at most 20 render units away.
+    # Let the near plane contract beside the departure body and expand in space.
+    var near_z := clampf(0.05 * closest_surface, 0.000001, maxf(0.003, 0.001 * closest_surface))
+    var far_z := near_z * 500000.0
+    camera.set_perspective(camera.fov, near_z, far_z)
 
 func _update_travel_render_frame(position: Coordinates.Coordinate,
         target: Coordinates.Coordinate, radius_km: float) -> void:
     var distance: float = position.subtract(target).length()
     var scale: float = maxf(radius_km / 0.85, distance / 20.0)
-    # A nearby departure moon must stay in front of the near clipping plane
-    # even when the destination is hundreds of millions of km away.
-    camera.near = 0.003
-    for id in unified_meshes:
-        var separation: float = position.subtract(simulation.position_of(id)).length()
-        camera.near = minf(camera.near, maxf(0.000001, 0.05 * separation / scale))
     navigation.set_render_frame(position, scale)
     _update_unified_meshes()

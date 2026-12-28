@@ -43,10 +43,10 @@ The Sun direction follows a circular yearly model. The Moon orbits in the same p
 | Slow down or speed up | [ or ] |
 | Switch between telescope and flight | F |
 | Move in flight | WASD, Q down, E up, Shift for faster flight |
-| Look around | Hold the right mouse button and drag |
+| Orbit Jupiter or a centered destination | Right-drag. Move the mouse freely in flight to look around |
 | Zoom in observer view or adjust flight speed | Mouse wheel |
-| Jump to a close-up | Fly to buttons. Moon visits pause time |
-| Return to observer | O or Esc |
+| Travel to a body | Fly to buttons. The clock keeps its current play or pause state |
+| Reset the Jupiter observer | O. Escape releases the cursor in free flight |
 | Hide or show interface | H |
 | Reset timeline and run the initial mission | Home |
 
@@ -93,6 +93,21 @@ ETA. The existing **T** Earth/Moon view remains as a compatibility route for
 the original lunar-phase interface; it is not required for interplanetary
 travel.
 
+### Repeatable camera check
+
+Open `tools/camera_check.tscn` in Godot and press **F6**. The camera orbits
+Jupiter and visits Earth, the Moon, Io and Jupiter. At each stop it measures
+on-screen drift for three seconds. Watch for sudden turns or stuttering and
+move your cursor during the holds. Press **Enter** for the standard controls
+or **R** at the end to replay. **F5** runs the regular explorer.
+
+In Jupiter observer mode, right-drag to orbit. **F** enters free flight and
+a second **F** restores the previous angle and zoom. **O** restores the ATLAS
+view. After completing a trip, free flight remains relative to the destination.
+**X** stops there even as the clock advances. If you look away and press **F**,
+the camera holds the view. Press **G** to reframe the selected body.
+The separate Earth and Moon view also follows its target in free flight.
+
 ### Manual cinematic travel check
 
 1. Start in the Jupiter observer view and press **Fly to Io**. Confirm that the
@@ -109,7 +124,7 @@ travel.
    collision avoidance interactively. Headless tests verify continuity and
    numerical behavior but cannot verify visual quality.
 
-The observer looks down the positive Z axis toward Jupiter. The camera uses parallel lines of sight to make the visual transit geometry match the search. Switching to perspective flight moves the eye closer to Jupiter. You can fly through objects. Press O to recover.
+The initial observer looks toward Jupiter from the positive Z axis. The camera uses parallel lines of sight to make the visual transit geometry match the search. Switching to perspective flight moves the eye closer to Jupiter. You can fly through objects. Press O to recover.
 
 ### Manual navigation check
 

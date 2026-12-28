@@ -136,11 +136,11 @@ func refresh() -> void:
     time_label.text = System.stamp(app.day)
     pause_button.text = "Play" if app.paused else "Pause"
     speed_label.text = "%.1f min / sec" % (app.SPEEDS[app.rate]*1440)
-    flight.text = "Observer   /   +Z" if app.watching else "Flight   /   %.2f radii/s" % app.fly_speed
+    flight.text = "Orbit camera" if app.watching else "Flight   /   %.2f radii/s" % app.fly_speed
     mode_button.text = "Free flight   F" if app.watching else "Observer   F"
     replay_button.visible = not app.replay.is_empty()
     active.text = "Select a match in ATLAS" if app.replay.is_empty() else app.replay.pair + "    /    " + System.stamp(app.replay.time)
-    instructions.text = "1 – 3   Inspect match      /      Wheel   Zoom      /      Space   Pause      /      H   Hide controls      /      Home   Reset" if app.watching else "WASD   Fly      /      Q E   Down, up      /      Right drag   Look      /      Wheel   Speed      /      O   Observer"
+    instructions.text = "Right drag   Orbit     /     Wheel   Zoom     /     F   Free flight     /     O   Recenter     /     1 – 3   Inspect match     /     H   Hide" if app.watching else "WASD   Fly      /      Q E   Down, up      /      Right drag   Look      /      Wheel   Speed      /      O   Observer"
     body_label.text = "Jupiter"
     body_info.text = "Equatorial radius   71,492 km"
     if app.unified_rendering_active:
@@ -150,11 +150,11 @@ func refresh() -> void:
         mode_button.text = "Free flight   F" if app.watching else "Hold view   F"
         if app.watching:
             flight.text = "View held"
-            instructions.text = "F   Free flight      /      O   Jupiter observer      /      Space   Pause      /      H   Hide controls"
+            instructions.text = "G   Reframe      /      F   Free flight      /      O   Jupiter observer      /      H   Hide controls"
         if app.travel.is_traveling():
             flight.text = "Travelling"
             instructions.text = "X   Stop      /      F   Take control      /      O   Jupiter observer"
-        elif app.watching and app.travel.progress >= 1.0:
+        elif app.can_orbit_arrival():
             flight.text = "Orbit camera"
             instructions.text = "Right drag   Orbit      /      Wheel   Zoom      /      F   Free flight      /      O   Jupiter observer"
     queue_redraw()
@@ -169,7 +169,8 @@ func _draw() -> void:
         if not app.watching or app.unified_rendering_active:
             continue
         var p: Vector3 = app.moons[i].position
-        if p.z < 0 and absf(p.x)<1:
+        var local: Vector3 = app.camera.basis.inverse() * (p - app.planet.position)
+        if local.z < 0 and Vector2(local.x, local.y / 0.935).length() < 1.0:
             continue
         var point: Vector2 = app.camera.unproject_position(p)
         if point.x < 275 or point.x > 863:

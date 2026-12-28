@@ -75,7 +75,7 @@ func run() -> void:
     root.add_child(app)
     app.set_process(false)
     await process_frame
-    check(app.dated and app.ui.destinations.size()==14,"observatory with fourteen destinations")
+    check(app.dated and app.ui.destinations.size()==14,"observatory with fourteen shortcut destinations")
     var placed: Array[Rect2] = []
     for b in app.ui.destinations.values():
         var bounds: Rect2 = b.get_rect()

@@ -33,6 +33,23 @@ static func orbit_position(orbit: Dictionary, seconds: float):
 	var z2: float = ci*z1
 	var cn: float = cos(node)
 	var sn: float = sin(node)
+	if orbit.has("reference_plane"):
+		# New moons use JPL node angles measured east from the plane origin.
+		var east: float = cn*x1 - sn*z2
+		var north: float = sn*x1 + cn*z2
+		var up: float = -y2
+		if orbit.reference_plane == "ecliptic":
+			return PrecisionCoordinates.Coordinate.new(east, up, -north)
+		# Rotate out of the Laplace or planetary equatorial plane, then
+		# convert equatorial J2000 to Godot's ecliptic X, Z, -Y axes.
+		var ra: float = deg_to_rad(orbit.plane_ra)
+		var dec: float = deg_to_rad(orbit.plane_dec)
+		var eps: float = deg_to_rad(23.439291)
+		var radial: float = up*cos(dec) - north*sin(dec)
+		var eq_x: float = radial*cos(ra) - east*sin(ra)
+		var eq_y: float = radial*sin(ra) + east*cos(ra)
+		var eq_z: float = up*sin(dec) + north*cos(dec)
+		return PrecisionCoordinates.Coordinate.new(eq_x, eq_z*cos(eps)-eq_y*sin(eps), -eq_y*cos(eps)-eq_z*sin(eps))
 	var x3: float = cn*x1 + sn*z2
 	var z3: float = -sn*x1 + cn*z2
 	return PrecisionCoordinates.Coordinate.new(x3, y2, z3)

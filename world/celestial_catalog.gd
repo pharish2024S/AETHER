@@ -3,7 +3,8 @@ class_name CelestialCatalog
 
 ## Scientific input data is kept separate from rendering data.  Values marked
 ## synthetic are deliberately not presented as observations.
-const BODIES := {
+const Moons = preload("res://world/moon_data.gd")
+const BASE := {
     "sun": {
         "name": "Sun", "classification": "star", "parent_id": "",
         "physical": {"radius_km": 695700.0, "mass_kg": 1.98847e30,
@@ -112,6 +113,8 @@ const BODIES := {
         "scientific": {"source": "JPL approximate elements and IAU poles", "approximation": "fixed Kepler ellipse and spin axis", "initial_conditions": "synthetic epoch"}
     }
 }
+
+static var BODIES: Dictionary = BASE.merged(Moons.FLIGHTS)
 
 static func ids() -> Array:
     return BODIES.keys()

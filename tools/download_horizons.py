@@ -8,7 +8,12 @@ import urllib.parse
 import urllib.request
 
 TARGETS = dict(earth=399, moon=301, jupiter=599, io=501, europa=502, ganymede=503, callisto=504,
-               mercury=199, venus=299, mars=499, saturn=699, uranus=799, neptune=899)
+               mercury=199, venus=299, mars=499, saturn=699, uranus=799, neptune=899,
+               phobos=401, deimos=402, amalthea=505, himalia=506, mimas=601,
+               enceladus=602, tethys=603, dione=604, rhea=605, titan=606,
+               hyperion=607, iapetus=608, phoebe=609, ariel=701, umbriel=702,
+               titania=703, oberon=704, miranda=705, triton=801, nereid=802,
+               proteus=808)
 BASE = "https://ssd.jpl.nasa.gov/api/horizons.api"
 
 def collect(date, cache=None):

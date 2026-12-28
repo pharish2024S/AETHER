@@ -35,7 +35,18 @@ static func setup(mesh: MeshInstance3D, id: String) -> void:
         return
     mat.shader = Surface
     mat.set_shader_parameter("kind",KINDS.get(id,0))
-    if id == "moon":
+    if id in Catalog.Moons.FLIGHTS:
+        mat.set_shader_parameter("kind",8 if id == "titan" else 7)
+        mat.set_shader_parameter("relief",mesh.mesh.material.albedo_texture)
+        # Illustrative silhouettes for small bodies lacking measured meshes.
+        var shape := Vector3.ONE
+        match id:
+            "phobos": shape = Vector3(1.0,0.69,0.81)
+            "deimos": shape = Vector3(1.0,0.67,0.78)
+            "amalthea": shape = Vector3(1.0,0.49,0.57)
+            "himalia","phoebe","nereid","proteus": shape = Vector3(1.0,0.88,0.95)
+        mat.set_shader_parameter("shape",shape)
+    elif id == "moon":
         mat.set_shader_parameter("relief",load("res://assets/observatory/lola.png"))
     elif id in KINDS and id != "jupiter":
         mat.set_shader_parameter("relief",mesh.mesh.material.albedo_texture)
@@ -96,7 +107,7 @@ static func update(mesh: MeshInstance3D, id: String, day: float, sim) -> void:
     var physical: Dictionary = Catalog.get_body(id).physical
     var radius: float = physical.radius_km
     var blockers: Array = []
-    for other in BLOCKERS[id]:
+    for other in BLOCKERS.get(id,[Catalog.get_body(id).parent_id]):
         var delta: Vector3 = sim.position_of(other).subtract(center).to_vector3()/radius
         var r: float = Catalog.get_body(other).physical.radius_km
         blockers.append(Vector4(delta.x,delta.y,delta.z,r/radius))
@@ -116,7 +127,7 @@ static func solar(bodies: Array, day: float) -> void:
         illuminate(bodies[i],"earth" if i == 0 else "moon",day,to_sun,[Vector4(delta.x,delta.y,delta.z,r)])
 
 static func eclipse_note(id: String, sim) -> String:
-    if id not in ["moon","io","europa","ganymede","callisto"]:
+    if id not in Catalog.Moons.FLIGHTS and id not in ["moon","io","europa","ganymede","callisto"]:
         return ""
     var parent: String = Catalog.get_body(id).parent_id
     var receiver = sim.position_of(id)

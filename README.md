@@ -1,8 +1,18 @@
-# AETHER Observatory • Flight 1.4
+# AETHER Observatory • Moons 1.5
 
 A Godot 4.8 Solar System explorer with two clocks. The sandbox starts at Jupiter with four moons and a synthetic transit search. The observatory uses a day of NASA/JPL Horizons positions. Both work offline without an account, API key or Python installation.
 
-## Flight and performance in 1.4
+## Moon directory in 1.5
+
+Press **M** or click **Moons** in the main explorer. Type **Titan** and press **Enter** to fly to the selected result. Try **Saturn** with **Flyable only** or search a designation such as **S/1979 J2**. **Esc** returns without flying. The directory stops manual motion and holds the simulation clock while open.
+
+The offline snapshot lists 461 moons, including Earth’s Moon and the Pluto system. You can fly to 26. The remaining 435 entries provide discovery information. See [data and artwork credits](docs/moons.md).
+
+## Developing with Codex
+
+Open **AETHER.code-workspace** in VS Code. Choose **Tasks → Run Task → AETHER verify**, or run `python tools/verify.py` from the project root using Python 3.10+ and Godot 4.8. Set `GODOT4` to the full path of the Godot console executable if automatic detection fails. Windows launch and benchmark tasks are included. [AGENTS.md](AGENTS.md) describes the coding workflow and the [next mission](docs/next-mission.md) includes a prompt for the ATLAS eclipse scout.
+
+## Flight and performance
 
 Use **F4** to set the 3D resolution from 70% to 100%. The HUD retains its original resolution. For a lighter preset, try 80% with **Fine terrain & solar effects** off. The Windows build keeps the 1.3 settings directory. **F3** now reads engine FPS even when parked in orbit.
 
@@ -26,7 +36,7 @@ Keep the window in the foreground. Each pass warms up for two seconds, then orbi
 
 Launch **Start-AETHER.cmd**, then click **Saturn** on the left and let the flight finish. Press **H** to hide the interface. Right-drag to bring the rings edge-on, then press **V** to return to the sunlit view. The rings follow Saturn’s tilted equator and cast shadows in both directions.
 
-The main view has 14 destinations across both clocks. It includes the Sun, all eight planets, Earth’s Moon and the four Galilean moons. New planet flights curve into view on the sunlit side. Saturn gets a wider frame for its rings. The **T** lesson remains a separate Earth, Moon and Sun simulation.
+The main view has 35 destinations across both clocks. Fourteen have direct shortcuts and all 26 moons are available through the directory. New planet flights curve into view on the sunlit side. Saturn gets a wider frame for its rings. The **T** lesson remains a separate Earth, Moon and Sun simulation.
 
 ## Observatory controls
 
@@ -53,16 +63,16 @@ Earth blends day and night composites, drifting clouds, ocean highlights and a t
 
 ### Data and reproducibility
 
-The [Horizons API](https://ssd-api.jpl.nasa.gov/doc/horizons.html) supplied heliocentric position and velocity samples for all eight planets, the Moon, Io, Europa, Ganymede and Callisto. The Sun is the origin. The answers are interpolated between hourly samples. ATLAS compares the four moon shadow axes every two minutes and chooses the one closest to Jupiter's center among samples that intersect its sphere. The reported time is an estimate from this search. Precise contact times and visibility from a particular location on Earth require additional calculations.
+The [Horizons API](https://ssd-api.jpl.nasa.gov/doc/horizons.html) supplied heliocentric position and velocity samples for all eight planets and 26 moons. The Sun is the origin. The answers are interpolated between hourly samples. ATLAS compares the four moon shadow axes every two minutes and chooses the one closest to Jupiter's center among samples that intersect its sphere. The reported time is an estimate from this search. Precise contact times and visibility from a particular location on Earth require additional calculations.
 
-To replace the bundled day, close the project and run `python tools/download_horizons.py 2026-12-27` with your preferred date, or omit the date for the current UTC day. This optional step needs Python 3.10+ and internet. The downloader records each query and replaces `assets/nasa/horizons.json` after validating all thirteen responses. Reopen the project. Some days have no crossing. When exporting, include `assets/nasa/*.json` in the export preset's non-resource file filter.
+To replace the bundled day, close the project and run `python tools/download_horizons.py 2026-12-27` with your preferred date, or omit the date for the current UTC day. This optional step needs Python 3.10+ and internet. The downloader records each query and replaces `assets/nasa/horizons.json` after validating all 34 responses. Reopen the project. Some days have no crossing. When exporting, include `assets/nasa/*.json` in the export preset's non-resource file filter.
 
 ## First run on Windows
 
 1. Open the folder containing this branch’s `project.godot` and `observatory.tscn`. If you downloaded the repository ZIP, extract it first.
 2. Use [Godot 4.8 for Windows x86_64](https://godotengine.org/download/windows/). Double-click **Start-AETHER.cmd** to import and run the source in this folder. It checks the `GODOT4` environment variable for the full executable path and then tries the standard extracted 4.8 folder in Downloads. It does not require a packaged game.
-3. Alternatively, import this folder’s `project.godot` in Godot, open **AETHER Observatory - Solar System 1.4** and press **F5**. Running the individual `main.tscn` scene with F6 opens the legacy sandbox.
-4. Check for **OBSERVATORY 1.4** under the logo and Earth in the center. Click the game window for keyboard control.
+3. Alternatively, import this folder’s `project.godot` in Godot, open **AETHER Observatory - Solar System 1.5** and press **F5**. Running the individual `main.tscn` scene with F6 opens the legacy sandbox.
+4. Check for **OBSERVATORY 1.5** under the logo and Earth in the center. Click the game window for keyboard control.
 5. Press **N** to enter the Jupiter sandbox. Look for **7 matches / 30 days**. Press **1** for Io and Callisto on simulation day 1 at 19:30. Press **P** to replay their crossing from the beginning. It stops automatically. Use **Home** at any time to restart.
 
 The default viewport is 1200 × 750 and uses Compatibility rendering. For a smaller window without changing the HUD use the window override settings. To monitor performance, open the Godot debugger's Monitors tab while running.
@@ -131,7 +141,7 @@ interactive check below for visual behavior.
 
 ## Cinematic interplanetary travel
 
-Use the left panel to fly to any of the fourteen bodies. Press **G** to
+Use a left panel shortcut or the moon directory to fly. Press **G** to
 reframe a selected destination. Travel follows the simulated heliocentric
 positions, including moving destinations, and settles at a radius/FOV-derived
 viewing distance. **X** cancels travel, while **WASD/QE** interrupt it and return
@@ -208,7 +218,7 @@ This is a bounded, rule-based search. It runs once on launch and when requested.
 The project now includes a centralized catalog and unified scientific
 simulation in `world/celestial_catalog.gd`, `world/orbital_math.gd`,
 `world/precision.gd`, and `world/simulation.gd`. The catalog contains the
-current fourteen bodies, parent relationships, physical data, orbital elements,
+current 35 flyable bodies, parent relationships, physical data, orbital elements,
 textures, and provenance/approximation metadata. Canonical simulation units
 are kilometres and seconds. Keplerian positions are calculated in scalar
 double precision and converted to camera-relative `Vector3` values only at

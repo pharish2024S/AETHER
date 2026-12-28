@@ -94,6 +94,7 @@ func setup(sim) -> void:
     mouse_filter = Control.MOUSE_FILTER_IGNORE
     label_at(35,25,"A E T H E R",24)
     mode_title = label_at(192,33,"01    /    JOVIAN SYSTEM",14,SOFT)
+    button_at(373,20,120,43,"Moons    M",app.directory.open,true)
     button_at(505,20,190,43,"Earth and Moon    T",app.toggle_system)
     mode_button_nasa = button_at(707,20,155,43,"NASA data    N",app.toggle_observatory,true)
     mode_button_nasa.disabled = app.ephemeris.series.is_empty()
@@ -179,6 +180,9 @@ func refresh() -> void:
         body_label.text = app.navigation.target_name
         var radius: float = app.Catalog.get_body(app.selected_destination_id).physical.radius_km
         body_info.text = "Radius   %d km" % roundi(radius)
+        if app.selected_destination_id in app.Catalog.Moons.FLIGHTS:
+            var parent: String = app.Catalog.get_body(app.selected_destination_id).parent_id
+            body_info.text = "%s   /   %.1f km radius" % [parent.capitalize(),radius]
         mode_button.text = "Free flight   F" if app.watching else "Hold view   F"
         if app.watching:
             flight.text = "View held"
@@ -194,7 +198,8 @@ func refresh() -> void:
         if highlighted in destinations:
             destinations[highlighted].add_theme_color_override("font_color",INK)
         highlighted = active_id
-        destinations[highlighted].add_theme_color_override("font_color",MINT)
+        if highlighted in destinations:
+            destinations[highlighted].add_theme_color_override("font_color",MINT)
     if app.dated:
         if not app.travel.is_traveling():
             var eclipse: String = app.PlanetLight.eclipse_note(app.selected_destination_id,app.simulation)

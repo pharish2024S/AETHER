@@ -48,6 +48,7 @@ var unified_meshes: Dictionary = {}
 var unified_rendering_active := false
 var _body_records: Array[Dictionary] = []
 var active_mesh_count := 0
+var directory := preload("res://world/moon_browser.gd").new()
 
 func _ready() -> void:
     var sky := Sky.new()
@@ -85,6 +86,8 @@ func _ready() -> void:
     navigation_settings.visible = false
     layer.add_child(travel_hud)
     travel_hud.setup(travel)
+    layer.add_child(directory)
+    directory.setup(self)
     travel.configure(navigation, camera, _travel_target, _unified_navigation_bodies,
         _update_travel_render_frame)
     _create_unified_meshes()
@@ -336,6 +339,8 @@ func toggle_system() -> void:
         search()
 
 func _process(delta: float) -> void:
+    if directory.visible:
+        return
     if earth_mode:
         solar.tick(delta)
         navigation_hud.refresh()
@@ -372,6 +377,11 @@ func _process(delta: float) -> void:
     travel_hud.visible = ui.visible and travel.is_traveling()
 
 func _unhandled_input(event: InputEvent) -> void:
+    if directory.visible:
+        return
+    if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_M:
+        directory.open()
+        return
     if navigation_settings.visible:
         if event is InputEventKey and event.pressed and not event.echo:
             if event.keycode in [KEY_ESCAPE, KEY_F4]:
@@ -526,7 +536,7 @@ func _travel_target(body_id: String) -> Dictionary:
         "name": body.get("name", body_id),
         "position_km": simulation.position_of(body_id),
         "radius_km": float(physical.get("radius_km", 1.0))}
-    if body_id in PlanetLight.Planets.HAZE:
+    if body_id in PlanetLight.Planets.HAZE or body_id in Catalog.Moons.FLIGHTS:
         var light: Vector3 = -result.position_km.to_vector3().normalized()
         result.arrival_axis = PlanetLight.Planets.arrival_axis(body_id,light)
         result.framing_scale = 1.88 if body_id == "saturn" else 1.0
@@ -566,6 +576,9 @@ func _create_unified_meshes() -> void:
         body.visible = false
         add_child(body)
         PlanetLight.setup(body,id)
+        var model: String = Catalog.get_body(id).rendering.get("model","")
+        if not model.is_empty():
+            body.mesh = load(model)
         unified_meshes[id] = body
 
 func _set_unified_mesh_visibility(enabled: bool) -> void:
@@ -601,6 +614,13 @@ func _update_unified_meshes() -> void:
     # During a long flight the destination is at most 20 render units away.
     # Let the near plane contract beside the departure body and expand in space.
     var near_z := clampf(0.05 * closest_surface, 0.000001, maxf(0.003, 0.001 * closest_surface))
+    # At a small moon the parent can be thousands of moon radii away.
+    # Expand both planes together to preserve the finite projection ratio.
+    if selected_destination_id in Catalog.Moons.FLIGHTS and can_orbit_arrival() and not travel.is_traveling():
+        var parent_id: String = Catalog.get_body(selected_destination_id).parent_id
+        var parent: MeshInstance3D = unified_meshes[parent_id]
+        var reach := camera.position.distance_to(parent.position) + 2.4 * parent.scale.x
+        near_z = maxf(near_z,minf(closest_surface * 0.3,reach * 1.15 / 500000.0))
     var far_z := near_z * 500000.0
     if camera.near != near_z or camera.far != far_z:
         camera.set_perspective(camera.fov, near_z, far_z)

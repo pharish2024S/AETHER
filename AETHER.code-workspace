@@ -1,0 +1,33 @@
+{
+  "folders": [{"path": "."}],
+  "tasks": {
+    "version": "2.0.0",
+    "tasks": [
+      {
+        "label": "AETHER verify",
+        "type": "process",
+        "command": "python",
+        "args": ["tools/verify.py"],
+        "options": {"cwd": "${workspaceFolder}"},
+        "group": {"kind": "test", "isDefault": true},
+        "problemMatcher": []
+      },
+      {
+        "label": "AETHER launch (Windows)",
+        "type": "process",
+        "command": "cmd.exe",
+        "args": ["/d", "/c", "Start-AETHER.cmd"],
+        "options": {"cwd": "${workspaceFolder}"},
+        "problemMatcher": []
+      },
+      {
+        "label": "AETHER benchmark (Windows)",
+        "type": "process",
+        "command": "cmd.exe",
+        "args": ["/d", "/c", "Start-AETHER.cmd", "benchmark"],
+        "options": {"cwd": "${workspaceFolder}"},
+        "problemMatcher": []
+      }
+    ]
+  }
+}

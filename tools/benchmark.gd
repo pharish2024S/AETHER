@@ -34,7 +34,7 @@ func _ready() -> void:
     if not dated:
         get_tree().quit(1)
         return
-    get_window().title = "AETHER 1.4   /   Flight benchmark"
+    get_window().title = "AETHER 1.5   /   Flight benchmark"
     layer.add_child(overlay)
     overlay.size = Vector2(1200,750)
     overlay.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -136,7 +136,7 @@ func _finish() -> void:
     if headless:
         print("Headless benchmark route complete. No graphics results recorded.")
         return
-    var report := {"version":"1.4","date":ephemeris.date,"renderer":RenderingServer.get_current_rendering_method(),
+    var report := {"version":"1.5","date":ephemeris.date,"renderer":RenderingServer.get_current_rendering_method(),
         "gpu":RenderingServer.get_video_adapter_name(),"fps_cap":Engine.max_fps,"viewport":str(get_viewport().get_visible_rect().size),
         "runs":runs}
     var data := JSON.stringify(report,"  ")

@@ -6,6 +6,7 @@ const SETTINGS_PATH := "user://aether_navigation.cfg"
 
 signal detail_changed(enabled: bool)
 var detail: CheckButton
+var backdrop := ColorRect.new()
 var controller: AetherNavigationController
 var travel_controller
 var auto_speed_toggle: CheckButton
@@ -23,19 +24,26 @@ const DEFAULTS := {
     "travel_minimum_seconds": 2.0,
     "travel_maximum_seconds": 30.0,
     "surface_detail": true,
+    "render_percent": 100.0,
     "auto_speed_enabled": true
 }
 
 func setup(navigation_controller: AetherNavigationController, cinematic_travel = null) -> void:
     controller = navigation_controller
     travel_controller = cinematic_travel
-    position = Vector2(610, 92)
-    custom_minimum_size = Vector2(360, 0)
+    backdrop.color = Color(0.0,0.015,0.04,0.55)
+    backdrop.size = Vector2(1200,750)
+    backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
+    backdrop.hide()
+    get_parent().add_child(backdrop)
+    position = Vector2(375, 120)
+    custom_minimum_size = Vector2(450, 0)
     _settings = _load_settings()
     controller.apply_settings(_settings)
     controller.auto_speed_enabled = bool(_settings.get("auto_speed_enabled", true))
     _apply_travel_settings()
     _build_interface()
+    _apply_resolution()
 
 func _build_interface() -> void:
     var margin := MarginContainer.new()
@@ -71,6 +79,7 @@ func _build_interface() -> void:
     _add_slider(column, "Maximum travel duration (s)", "travel_maximum_seconds",
         10.0, 120.0, 1.0, 0)
 
+    _add_slider(column, "3D resolution (%)", "render_percent", 70.0, 100.0, 10.0, 0)
     auto_speed_toggle = CheckButton.new()
     auto_speed_toggle.text = "Automatic proximity speed"
     auto_speed_toggle.button_pressed = bool(_settings.get("auto_speed_enabled", true))
@@ -119,6 +128,8 @@ func _add_slider(parent: VBoxContainer, label_text: String, key: String,
 
 func _on_slider_changed(value: float, key: String, decimals: int) -> void:
     _settings[key] = value
+    if key == "render_percent":
+        _apply_resolution()
     _set_value_label(key, value, decimals)
     controller.apply_settings(_settings)
     _apply_travel_settings()
@@ -168,9 +179,22 @@ func _save_settings() -> void:
         config.set_value("navigation", key, _settings[key])
     config.save(SETTINGS_PATH)
 
+func _apply_resolution() -> void:
+    if is_inside_tree():
+        get_viewport().scaling_3d_scale = clampf(float(_settings.render_percent),70.0,100.0) / 100.0
+
+func sync_speed() -> void:
+    auto_speed_toggle.set_pressed_no_signal(controller.auto_speed_enabled)
+
 func toggle_panel() -> void:
     visible = not visible
+    backdrop.visible = visible
     if visible:
+        # Keep the settings above all controls, including the lunar lesson.
+        get_parent().move_child(backdrop,-1)
+        get_parent().move_child(self,-1)
+        if controller.mode == Navigation.Mode.FREE:
+            controller.stop()
         Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
     elif controller != null and controller.mode == Navigation.Mode.FREE:
         Input.mouse_mode = Input.MOUSE_MODE_CAPTURED

@@ -1,8 +1,28 @@
-# AETHER Observatory • Solar System 1.3
+# AETHER Observatory • Flight 1.4
 
 A Godot 4.8 Solar System explorer with two clocks. The sandbox starts at Jupiter with four moons and a synthetic transit search. The observatory uses a day of NASA/JPL Horizons positions. Both work offline without an account, API key or Python installation.
 
-## First flight in 1.3
+## Flight and performance in 1.4
+
+Use **F4** to set the 3D resolution from 70% to 100%. The HUD retains its original resolution. For a lighter preset, try 80% with **Fine terrain & solar effects** off. The Windows build keeps the 1.3 settings directory. **F3** now reads engine FPS even when parked in orbit.
+
+Short movement taps integrate acceleration and braking over each frame. The wheel respects fractional trackpad events when provided by the device. Mouse and scroll sensitivity now apply to orbit and free flight. Opening F4 stops manual movement. Close it with **F4** or **Esc**, then release any held movement keys before flying. **X** still stops instantly.
+
+Very small objects skip mesh and lighting updates once their projected diameter falls below about 0.3 pixels. The selected destination remains active. The simulation still tracks every object for navigation and eclipse geometry.
+
+### Compare settings on your laptop
+
+Run this from the project folder in PowerShell.
+
+```powershell
+.\Start-AETHER.cmd benchmark
+```
+
+Keep the window in the foreground. Each pass warms up for two seconds, then orbits Earth, flies to Saturn, orbits Saturn, flies to Jupiter and orbits Jupiter. The same route runs at full resolution with detail, then 80% with fine effects off. The two passes take about 52 seconds plus startup. Press **Esc** to cancel. Launching without the benchmark argument opens normal exploration.
+
+**Copy results** copies the JSON summary. The latest completed report is also saved to `user://flight_benchmark.json`. The test leaves F4 settings alone. Average FPS includes time between frames. Lower p95 frame times indicate smoother motion near the slow end of the distribution. The report counts frames taking over 50 ms. These are wall-clock measurements and include the 60 FPS cap, display synchronization and any interruptions. Keep the laptop plugged in for repeatable comparisons. In headless mode the test exercises the route without saving a hardware score.
+
+## First flight
 
 Launch **Start-AETHER.cmd**, then click **Saturn** on the left and let the flight finish. Press **H** to hide the interface. Right-drag to bring the rings edge-on, then press **V** to return to the sunlit view. The rings follow Saturn’s tilted equator and cast shadows in both directions.
 
@@ -20,7 +40,7 @@ After arrival, try **V** to frame the day side. Your simulation time and pause s
 | **H** | Hide or restore the interface |
 | **Space** | Freeze or resume orbital motion and surface animation |
 
-Small disks skip fine terrain shading. Mipmaps reduce fine texture detail with distance. The new Godot project name has its own settings folder. If you adjusted the controls in 1.2, check F4 again. The Windows launcher uses the source in the current folder.
+Small disks skip fine terrain shading. Mipmaps reduce fine texture detail with distance. The Windows launcher uses the source in the current folder.
 
 ## Try the observatory
 
@@ -41,8 +61,8 @@ To replace the bundled day, close the project and run `python tools/download_hor
 
 1. Open the folder containing this branch’s `project.godot` and `observatory.tscn`. If you downloaded the repository ZIP, extract it first.
 2. Use [Godot 4.8 for Windows x86_64](https://godotengine.org/download/windows/). Double-click **Start-AETHER.cmd** to import and run the source in this folder. It checks the `GODOT4` environment variable for the full executable path and then tries the standard extracted 4.8 folder in Downloads. It does not require a packaged game.
-3. Alternatively, import this folder’s `project.godot` in Godot, open **AETHER Observatory - Solar System 1.3** and press **F5**. Running the individual `main.tscn` scene with F6 opens the legacy sandbox.
-4. Check for **OBSERVATORY 1.3** under the logo and Earth in the center. Click the game window for keyboard control.
+3. Alternatively, import this folder’s `project.godot` in Godot, open **AETHER Observatory - Solar System 1.4** and press **F5**. Running the individual `main.tscn` scene with F6 opens the legacy sandbox.
+4. Check for **OBSERVATORY 1.4** under the logo and Earth in the center. Click the game window for keyboard control.
 5. Press **N** to enter the Jupiter sandbox. Look for **7 matches / 30 days**. Press **1** for Io and Callisto on simulation day 1 at 19:30. Press **P** to replay their crossing from the beginning. It stops automatically. Use **Home** at any time to restart.
 
 The default viewport is 1200 × 750 and uses Compatibility rendering. For a smaller window without changing the HUD use the window override settings. To monitor performance, open the Godot debugger's Monitors tab while running.
@@ -218,6 +238,7 @@ $godot = "C:\path\to\Godot_v4.8-stable_win64_console.exe"
 & $godot --headless --script tests/earth_start.gd
 & $godot --headless --script tests/worlds.gd
 & $godot --headless --script tests/planets.gd
+& $godot --headless --script tests/performance.gd
 & $godot --headless --script atlas/run.gd -- 0
 ```
 

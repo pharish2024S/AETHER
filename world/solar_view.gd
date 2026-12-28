@@ -130,7 +130,8 @@ func tick(delta: float) -> void:
             int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),
             int(Input.is_key_pressed(KEY_E))-int(Input.is_key_pressed(KEY_Q)),
             int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
-        app.navigation.tick(delta, move)
+        if not app.navigation_settings.visible:
+            app.navigation.tick(delta, move)
 
 func sync() -> void:
     var t: float = app.day
@@ -190,13 +191,11 @@ func handle(event: InputEvent) -> void:
     if free and not (event is InputEventKey):
         return
     if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_RIGHT:
-        azimuth -= event.relative.x*0.006
-        elevation = clampf(elevation+event.relative.y*0.006,-1.5,1.5)
+        azimuth -= event.relative.x*app.navigation.mouse_sensitivity*2.4
+        elevation = clampf(elevation+event.relative.y*app.navigation.mouse_sensitivity*2.4,-1.5,1.5)
     if event is InputEventMouseButton and event.pressed:
-        if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-            zoom = maxf(zoom*0.85,1.15)
-        if event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-            zoom = minf(zoom/0.85,12.0)
+        if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+            zoom = clampf(zoom*app.navigation.zoom_factor(event,0.85),1.15,12.0)
     if event is InputEventKey and event.pressed and not event.echo:
         match event.keycode:
             KEY_1, KEY_2, KEY_3: select(event.keycode-KEY_1)

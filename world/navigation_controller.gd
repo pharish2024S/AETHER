@@ -184,6 +184,9 @@ func tick(delta: float, movement: Vector3) -> void:
         return
 
     var has_movement := not movement.is_zero_approx()
+    if not has_movement and velocity_km_s == Vector3.ZERO:
+        last_displacement_km = 0.0
+        return
     # Forward/backward retain the selected speed. Strafe and vertical axes are
     # deliberately reduced, then the combined local vector is clamped so
     # diagonals can never exceed the selected speed.
@@ -209,11 +212,15 @@ func tick(delta: float, movement: Vector3) -> void:
     var response_seconds: float = maxf(inertia_seconds, 0.001) / 3.0 if has_movement \
         else maxf(deceleration_seconds, 0.001) / 4.0
     var response: float = 1.0 - exp(-delta / response_seconds)
+    # Integrate the exponential response over the whole frame. Using only
+    # the final velocity overstates short taps, particularly at low FPS.
+    var displacement := target_velocity * delta + (velocity_km_s - target_velocity) * (response_seconds * response)
     velocity_km_s = velocity_km_s.lerp(target_velocity, response)
     if not has_movement and velocity_km_s.length() <= maxf(MIN_SPEED_KM_S,
             selected_speed_km_s * 0.005):
+        # Include the remaining sub-threshold coast exactly once.
+        displacement += velocity_km_s * response_seconds
         velocity_km_s = Vector3.ZERO
-    var displacement := velocity_km_s * delta
     position_km.x += displacement.x
     position_km.y += displacement.y
     position_km.z += displacement.z
@@ -229,7 +236,7 @@ func stop() -> void:
     last_displacement_km = 0.0
     _movement_cancelled_until_release = true
 
-func adjust_speed(wheel_steps: int) -> void:
+func adjust_speed(wheel_steps: float) -> void:
     if wheel_steps == 0:
         return
     selected_speed_km_s = clampf(selected_speed_km_s * pow(2.0,
@@ -238,17 +245,24 @@ func adjust_speed(wheel_steps: int) -> void:
     auto_speed_enabled = false
     manual_speed_override = true
 
+func look(motion: Vector2) -> void:
+    camera.rotation.y -= motion.x * mouse_sensitivity
+    camera.rotation.x = clampf(camera.rotation.x - motion.y * mouse_sensitivity, -1.55, 1.55)
+
+func wheel_amount(event: InputEventMouseButton) -> float:
+    var amount := absf(event.factor) if event.factor != 0.0 else 1.0
+    return amount if event.button_index == MOUSE_BUTTON_WHEEL_UP else -amount
+
+func zoom_factor(event: InputEventMouseButton, step: float) -> float:
+    return pow(step,wheel_amount(event) * scroll_sensitivity)
+
 func handle_event(event: InputEvent) -> bool:
     if event is InputEventMouseMotion and mode == Mode.FREE and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-        camera.rotation.y -= event.relative.x * mouse_sensitivity
-        camera.rotation.x = clampf(camera.rotation.x - event.relative.y * mouse_sensitivity, -1.55, 1.55)
+        look(event.relative)
         return true
     if event is InputEventMouseButton and event.pressed:
-        if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-            adjust_speed(1)
-            return true
-        if event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-            adjust_speed(-1)
+        if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+            adjust_speed(wheel_amount(event))
             return true
     if event is InputEventKey and event.pressed and not event.echo:
         if event.keycode == KEY_X:
@@ -267,7 +281,10 @@ func _update_nearest_body() -> void:
         if body_position == null:
             continue
         var radius: float = float(body.get("radius_km", 0.0))
-        var distance: float = position_km.subtract(body_position).length()
+        var dx := position_km.x - body_position.x
+        var dy := position_km.y - body_position.y
+        var dz := position_km.z - body_position.z
+        var distance := sqrt(dx*dx + dy*dy + dz*dz)
         var surface_distance: float = maxf(0.0, distance - radius)
         if surface_distance < nearest_surface_distance_km:
             nearest_surface_distance_km = surface_distance

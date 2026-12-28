@@ -46,6 +46,8 @@ var travel_hud := TravelHUD.new()
 var selected_destination_id := "jupiter"
 var unified_meshes: Dictionary = {}
 var unified_rendering_active := false
+var _body_records: Array[Dictionary] = []
+var active_mesh_count := 0
 
 func _ready() -> void:
     var sky := Sky.new()
@@ -147,6 +149,7 @@ func observe() -> void:
     navigation.configure_frame(camera, System.RADIUS_KM, camera.position,
         simulation.position_of("jupiter"), _unified_navigation_bodies())
     navigation.set_target_body(Catalog.ids().find("jupiter"))
+    _sync_jovian_view()
 
 func enter_flight() -> void:
     if not watching:
@@ -285,16 +288,19 @@ func update_bodies() -> void:
             navigation.render_origin_km = navigation.render_origin_km.add(shift)
         navigation.update_bodies(_unified_navigation_bodies())
     if not unified_rendering_active:
-        # The sandbox retains its illustrative light and transit geometry.
-        var light_dir := Vector3(-0.36,0.23,0.90).normalized()*778500000.0
-        PlanetLight.illuminate(planet,"jupiter",day,light_dir,[])
-        for moon in moons:
-            PlanetLight.illuminate(moon,moon.name.to_lower(),day,light_dir,[])
+        _sync_jovian_view()
+    elif not travel.is_traveling() and watching:
+        _update_unified_meshes()
+
+func _sync_jovian_view() -> void:
+    # The sandbox retains its illustrative light and transit geometry.
+    var light_dir := Vector3(-0.36,0.23,0.90).normalized()*778500000.0
+    PlanetLight.illuminate(planet,"jupiter",day,light_dir,[])
+    for moon in moons:
+        PlanetLight.illuminate(moon,moon.name.to_lower(),day,light_dir,[])
     planet.rotation.y = fmod(day * TAU / 0.41354, TAU)
     for i in moons.size():
         moons[i].position = System.position_at(i, day)
-    if unified_rendering_active and not travel.is_traveling():
-        _update_unified_meshes()
 
 func toggle_system() -> void:
     if dated:
@@ -334,7 +340,8 @@ func _process(delta: float) -> void:
         solar.tick(delta)
         navigation_hud.refresh()
         return
-    if not paused:
+    var clock_advanced := not paused
+    if clock_advanced:
         day += SPEEDS[rate] * delta
         if dated and day >= 1.0:
             day = 1.0
@@ -353,7 +360,10 @@ func _process(delta: float) -> void:
             int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),
             int(Input.is_key_pressed(KEY_E))-int(Input.is_key_pressed(KEY_Q)),
             int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
-        navigation.tick(delta, move)
+        if not navigation_settings.visible:
+            navigation.tick(delta, move)
+        if unified_rendering_active and (clock_advanced or navigation.last_displacement_km > 0.0):
+            _update_unified_meshes()
     fly_speed = navigation.current_speed_km_s / System.RADIUS_KM
     ui.refresh()
     navigation_hud.visible = ui.visible and not travel.is_traveling()
@@ -362,6 +372,13 @@ func _process(delta: float) -> void:
     travel_hud.visible = ui.visible and travel.is_traveling()
 
 func _unhandled_input(event: InputEvent) -> void:
+    if navigation_settings.visible:
+        if event is InputEventKey and event.pressed and not event.echo:
+            if event.keycode in [KEY_ESCAPE, KEY_F4]:
+                navigation_settings.toggle_panel()
+            elif event.keycode == KEY_X and travel.is_traveling():
+                travel.handle_event(event)
+        return
     if not earth_mode and event is InputEventKey and event.pressed and not event.echo:
         if event.keycode == KEY_K and dated and not ui.solar_image.visible:
             ui.toggle_stars()
@@ -384,6 +401,7 @@ func _unhandled_input(event: InputEvent) -> void:
         navigation_hud.toggle_diagnostics()
         return
     if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F4:
+        navigation_settings.sync_speed()
         navigation_settings.toggle_panel()
         return
     if earth_mode:
@@ -413,11 +431,10 @@ func _unhandled_input(event: InputEvent) -> void:
         if watching:
             _orbit_around(planet, event.relative)
             return
-        camera.rotation.y -= event.relative.x * 0.004
-        camera.rotation.x = clampf(camera.rotation.x-event.relative.y*0.004,-1.55,1.55)
+        navigation.look(event.relative)
     if event is InputEventMouseButton and event.pressed:
         if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
-            var factor := 0.8 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.25
+            var factor := navigation.zoom_factor(event,0.8)
             if watching and not unified_rendering_active:
                 camera.size = clampf(camera.size * factor, 0.2, 65.0)
 
@@ -447,12 +464,14 @@ func can_orbit_arrival() -> bool:
 
 func _orbit_around(body: MeshInstance3D, motion: Vector2) -> void:
     var offset := camera.position - body.position
-    var yaw := atan2(offset.x, offset.z) - motion.x * 0.005
-    var pitch := clampf(asin(clampf(offset.normalized().y, -1.0, 1.0)) + motion.y * 0.005, -1.55, 1.55)
+    var yaw := atan2(offset.x, offset.z) - motion.x * navigation.mouse_sensitivity * 2.0
+    var pitch := clampf(asin(clampf(offset.normalized().y, -1.0, 1.0)) + motion.y * navigation.mouse_sensitivity * 2.0, -1.55, 1.55)
     var radial := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
     camera.position = body.position + radial * offset.length()
     camera.look_at(body.position, Vector3.UP)
     navigation.sync_from_camera()
+    if unified_rendering_active and paused:
+        _update_unified_meshes()
 
 func _adjust_arrival_view(event: InputEventMouse) -> bool:
     var body: MeshInstance3D = unified_meshes[travel.destination_id]
@@ -461,7 +480,7 @@ func _adjust_arrival_view(event: InputEventMouse) -> bool:
         _orbit_around(body, event.relative)
         return true
     if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-        var factor := 0.9 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 0.9
+        var factor := navigation.zoom_factor(event,0.9)
         var radius := body.scale.x
         offset = offset.normalized() * clampf(offset.length() * factor, radius * 1.1, radius * 30.0)
     else:
@@ -469,6 +488,7 @@ func _adjust_arrival_view(event: InputEventMouse) -> bool:
     camera.position = body.position + offset
     camera.look_at(body.position, Vector3.UP)
     navigation.sync_from_camera()
+    _update_unified_meshes()
     return true
 
 func travel_to_selected() -> void:
@@ -481,8 +501,8 @@ func travel_to_selected() -> void:
     watching = true
     navigation.set_target_body(Catalog.ids().find(selected_destination_id))
     unified_rendering_active = true
-    _update_unified_meshes()
     _set_unified_mesh_visibility(true)
+    _update_unified_meshes()
 
 func select_destination(body_id: String) -> void:
     if Catalog.BODIES.has(body_id):
@@ -513,10 +533,15 @@ func _travel_target(body_id: String) -> Dictionary:
     return result
 
 func _unified_navigation_bodies() -> Array[Dictionary]:
-    var result: Array[Dictionary] = []
-    for body_id in Catalog.ids():
-        result.append(_travel_target(str(body_id)))
-    return result
+    # Navigation only needs catalog metadata and current coordinates. Compute
+    # cinematic approach angles separately for the selected destination.
+    if _body_records.is_empty():
+        for id in Catalog.ids():
+            var body: Dictionary = Catalog.get_body(id)
+            _body_records.append({"id":id,"name":body.name,"radius_km":body.physical.radius_km})
+    for record in _body_records:
+        record.position_km = simulation.positions[record.id]
+    return _body_records
 
 func _create_unified_meshes() -> void:
     for body_id in Catalog.ids():
@@ -552,25 +577,33 @@ func _set_unified_mesh_visibility(enabled: bool) -> void:
 
 func _update_unified_meshes() -> void:
     var closest_surface := INF
-    for body_id in unified_meshes:
-        var id: String = str(body_id)
-        var physical: Coordinates.Coordinate = simulation.position_of(id)
-        var body: Dictionary = Catalog.get_body(id)
-        var radius: float = float(body.get("physical", {}).get("radius_km", 1.0))
+    active_mesh_count = 0
+    # Subpixel bodies still participate in navigation, orbits and eclipses.
+    # Use full viewport resolution and include rings and the outer corona.
+    var focal_px := get_viewport().get_visible_rect().size.y / (2.0 * tan(deg_to_rad(camera.fov)*0.5))
+    for record in _body_records:
+        var id: String = record.id
         var mesh: MeshInstance3D = unified_meshes[id]
-        mesh.position = navigation.coordinate_to_scene(physical)
-        var visual_radius: float = radius / navigation.render_scale_km
-        PlanetLight.update(mesh,id,day,simulation)
-        mesh.scale = Vector3.ONE * visual_radius
-        var clearance := camera.position.distance_to(mesh.position) - visual_radius
-        closest_surface = minf(closest_surface, maxf(clearance, 0.0))
+        mesh.position = navigation.coordinate_to_scene(simulation.positions[id])
+        var radius: float = record.radius_km / navigation.render_scale_km
+        var distance := camera.position.distance_to(mesh.position)
+        closest_surface = minf(closest_surface, maxf(distance-radius,0.0))
+        var extent := 2.34 if id == "saturn" else (1.63 if id == "sun" else 1.03)
+        var show_body := id == selected_destination_id or radius * extent * focal_px >= 0.15 * distance
+        if mesh.visible != show_body:
+            mesh.visible = show_body
+        if show_body:
+            active_mesh_count += 1
+            PlanetLight.update(mesh,id,day,simulation)
+            mesh.scale = Vector3.ONE * radius
     # A system-wide far plane becomes infinite at moon scale on float32
     # projections. Keep a local depth range even when the Sun is far away.
     # During a long flight the destination is at most 20 render units away.
     # Let the near plane contract beside the departure body and expand in space.
     var near_z := clampf(0.05 * closest_surface, 0.000001, maxf(0.003, 0.001 * closest_surface))
     var far_z := near_z * 500000.0
-    camera.set_perspective(camera.fov, near_z, far_z)
+    if camera.near != near_z or camera.far != far_z:
+        camera.set_perspective(camera.fov, near_z, far_z)
 
 func _update_travel_render_frame(position: Coordinates.Coordinate,
         target: Coordinates.Coordinate, radius_km: float) -> void:

@@ -10,8 +10,10 @@ config_version=5
 
 [application]
 
-config/name="AETHER Observatory - Solar System 1.3"
-config/version="1.3"
+config/name="AETHER Observatory - Solar System 1.4"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="Godot/app_userdata/AETHER Observatory - Solar System 1.3"
+config/version="1.4"
 run/main_scene="res://observatory.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 run/max_fps=60

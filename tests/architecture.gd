@@ -41,7 +41,7 @@ func _init() -> void:
 func run() -> void:
     var validation := Catalog.validate()
     check(validation.valid, "catalog validates")
-    check(Catalog.ids().size() == 8, "catalog contains Phase 3A bodies")
+    check(Catalog.ids().size() == 14, "catalog contains Sun, eight planets and five moons")
     check(Catalog.get_body("moon").parent_id == "earth", "moon parent")
     check(Catalog.get_body("jupiter").parent_id == "sun", "jupiter parent")
     check(Catalog.get_body("sun").orbit.is_empty(), "root body has no orbit")

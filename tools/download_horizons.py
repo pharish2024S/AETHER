@@ -7,7 +7,8 @@ from pathlib import Path
 import urllib.parse
 import urllib.request
 
-TARGETS = dict(earth=399, moon=301, jupiter=599, io=501, europa=502, ganymede=503, callisto=504)
+TARGETS = dict(earth=399, moon=301, jupiter=599, io=501, europa=502, ganymede=503, callisto=504,
+               mercury=199, venus=299, mars=499, saturn=699, uranus=799, neptune=899)
 BASE = "https://ssd.jpl.nasa.gov/api/horizons.api"
 
 def collect(date, cache=None):

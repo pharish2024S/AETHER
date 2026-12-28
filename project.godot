@@ -10,8 +10,8 @@ config_version=5
 
 [application]
 
-config/name="AETHER Observatory - Worlds 1.2"
-config/version="1.2"
+config/name="AETHER Observatory - Solar System 1.3"
+config/version="1.3"
 run/main_scene="res://observatory.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 run/max_fps=60

@@ -489,6 +489,8 @@ func select_destination(body_id: String) -> void:
         selected_destination_id = body_id
 
 func travel_destination(body_id: String) -> void:
+    if travel.is_traveling():
+        return
     if ui.solar_image.visible:
         ui.toggle_image()
     select_destination(body_id)
@@ -504,6 +506,10 @@ func _travel_target(body_id: String) -> Dictionary:
         "name": body.get("name", body_id),
         "position_km": simulation.position_of(body_id),
         "radius_km": float(physical.get("radius_km", 1.0))}
+    if body_id in PlanetLight.Planets.HAZE:
+        var light: Vector3 = -result.position_km.to_vector3().normalized()
+        result.arrival_axis = PlanetLight.Planets.arrival_axis(body_id,light)
+        result.framing_scale = 1.88 if body_id == "saturn" else 1.0
     return result
 
 func _unified_navigation_bodies() -> Array[Dictionary]:
@@ -520,8 +526,8 @@ func _create_unified_meshes() -> void:
         var sphere := SphereMesh.new()
         sphere.radius = 1.0
         sphere.height = 2.0
-        sphere.radial_segments = 96 if id in ["sun", "earth", "jupiter"] else 64
-        sphere.rings = 48 if id in ["sun", "earth", "jupiter"] else 32
+        sphere.radial_segments = 96 if id in ["sun", "earth", "jupiter", "saturn"] else 64
+        sphere.rings = 48 if id in ["sun", "earth", "jupiter", "saturn"] else 32
         var material := StandardMaterial3D.new()
         var texture_path: String = str(Catalog.get_body(id).get("rendering", {}).get("texture", ""))
         if texture_path != "":
@@ -628,7 +634,9 @@ func frame_observation(id: String, epoch_day: float) -> void:
     var angle := 1.08 if id == "earth" else (0.29 if id == "jupiter" else 0.65)
     var normal := light_dir.rotated(Vector3.UP, angle)
     camera.set_perspective(56.0,0.003,350.0)
-    camera.position = normal * travel.arrival_distance_for_radius(1.0,56.0)
+    var target := _travel_target(id)
+    normal = target.get("arrival_axis",normal)
+    camera.position = normal * travel.arrival_distance_for_radius(1.0,56.0) * float(target.get("framing_scale",1.0))
     camera.look_at(Vector3.ZERO,Vector3.UP)
     navigation.configure_frame(camera,radius,camera.position,center,_unified_navigation_bodies())
     unified_rendering_active = true

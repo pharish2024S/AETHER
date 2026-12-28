@@ -33,6 +33,8 @@ var _launch_body := ""
 var _launch_offset: Coordinates.Coordinate
 var _launch_range: float
 var _arrival_range: float
+var _arrival_axis := Vector3.ZERO
+var _yaw_change := 0.0
 var _travel_span: float
 var _initial_look: Quaternion
 var _detour: Coordinates.Coordinate
@@ -70,6 +72,10 @@ func begin(target_id: String) -> bool:
     current_travel_speed_km_s = 0.0
     _initial_look = _look_at_body(_start_position, target_position)
     _arrival_range = arrival_distance_for_radius(_destination_radius_km, camera.fov)
+    _arrival_range *= float(target.get("framing_scale",1.0))
+    _arrival_axis = target.get("arrival_axis",Vector3.ZERO)
+    var start_dir := _start_position.subtract(target_position).to_vector3()
+    _yaw_change = angle_difference(atan2(start_dir.x,start_dir.z),atan2(_arrival_axis.x,_arrival_axis.z))
     _launch_range = maxf(initial_distance, 1.0)
     _launch_body = ""
     # Depart with the current body, so its own orbit cannot sweep through us.
@@ -142,6 +148,21 @@ func tick(delta: float) -> void:
         (_start_position.y + arrival_position.y) * 0.5,
         (_start_position.z + arrival_position.z) * 0.5).add(_detour)
     var position := _quadratic(_start_position, control, arrival_position, _path_fraction(progress))
+    # Turn around the target at constant range for this frame. A straight
+    # line to a sunlit viewpoint can pass through the planet from behind.
+    if _arrival_axis != Vector3.ZERO and progress > 0.5:
+        var offset := position.subtract(target_position)
+        var dir := offset.to_vector3().normalized()
+        var weight := _smoothstep(2.0 * progress - 1.0)
+        var yaw := atan2(dir.x,dir.z)
+        var turn := angle_difference(yaw,atan2(_arrival_axis.x,_arrival_axis.z))
+        turn += TAU * roundf((_yaw_change - turn) / TAU)
+        yaw += turn * weight
+        var pitch := lerpf(asin(clampf(dir.y,-1.0,1.0)),asin(_arrival_axis.y),weight)
+        var radius := offset.length()
+        position = target_position.add(Coordinates.Coordinate.new(
+            sin(yaw)*cos(pitch)*radius,sin(pitch)*radius,cos(yaw)*cos(pitch)*radius))
+        arrival_position = position
     var previous: Coordinates.Coordinate = _previous_position
     navigation.position_km = position
     if frame_provider.is_valid():

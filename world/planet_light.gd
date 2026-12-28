@@ -1,4 +1,5 @@
 extends RefCounted
+const Planets = preload("res://world/planet_system.gd")
 const Catalog = preload("res://world/celestial_catalog.gd")
 const Surface = preload("res://world/surface.gdshader")
 const Glow = preload("res://world/atmosphere.gdshader")
@@ -9,6 +10,9 @@ const BLOCKERS = {"earth":["moon"],"moon":["earth"],"jupiter":["io","europa","ga
     "io":["jupiter"],"europa":["jupiter"],"ganymede":["jupiter"],"callisto":["jupiter"]}
 
 static func setup(mesh: MeshInstance3D, id: String) -> void:
+    if id in Planets.HAZE:
+        Planets.setup(mesh,id)
+        return
     var mat := ShaderMaterial.new()
     if id == "sun":
         mat.shader = Photosphere
@@ -86,6 +90,9 @@ static func update(mesh: MeshInstance3D, id: String, day: float, sim) -> void:
         mesh.rotation.y = fposmod(day * TAU / 25.0,TAU)
         return
     var center = sim.position_of(id)
+    if id in Planets.HAZE:
+        Planets.update(mesh,id,day,-center.to_vector3().normalized())
+        return
     var physical: Dictionary = Catalog.get_body(id).physical
     var radius: float = physical.radius_km
     var blockers: Array = []

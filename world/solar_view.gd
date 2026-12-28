@@ -53,17 +53,14 @@ func configure_navigation() -> void:
         body_data.append({"name": Model.NAMES[i],
             "position_km": Coordinates.Coordinate.new(p.x * 6378.1, p.y * 6378.1, p.z * 6378.1),
             "radius_km": Model.RADII[i] * 6378.1})
-    # Keep the physical catalog available to nearest-body readouts even though
-    # the legacy Earth frame does not render Jupiter or its moons.
+    # Other worlds are available for readouts in the Earth-relative lesson.
     var earth_position: Coordinates.Coordinate = app.simulation.position_of("earth")
-    var jupiter_position: Coordinates.Coordinate = app.simulation.position_of("jupiter").subtract(earth_position)
-    body_data.append({"name": "Jupiter", "position_km": jupiter_position,
-        "radius_km": 71492.0})
-    for body_id in ["io", "europa", "ganymede", "callisto"]:
-        var body_position: Coordinates.Coordinate = app.simulation.position_of(body_id).subtract(earth_position)
-        var radius: float = float({"io":1821.49, "europa":1560.8, "ganymede":2631.2, "callisto":2410.3}.get(str(body_id), 0.0))
-        body_data.append({"name": str(body_id).capitalize(), "position_km": body_position,
-            "radius_km": float(radius)})
+    for id in app.Catalog.ids():
+        if id in ["earth","moon","sun"]:
+            continue
+        var body: Dictionary = app.Catalog.get_body(id)
+        body_data.append({"name": body.name, "radius_km": body.physical.radius_km,
+            "position_km": app.simulation.position_of(id).subtract(earth_position)})
     app.navigation.configure(camera, 6378.1, camera.position, body_data)
     app.navigation.set_target_body(target)
 

@@ -1,6 +1,6 @@
 @echo off
 setlocal
-title AETHER Observatory 1.1
+title AETHER Observatory 1.2
 pushd "%~dp0" || exit /b 1
 if not exist "observatory.tscn" goto missing
 if not exist "assets\nasa\horizons.json" goto missing
@@ -15,10 +15,10 @@ if exist "%engine%" goto launch
 echo Set GODOT4 to the full path of your Godot 4.8 executable or open project.godot in this folder and press F5.
 goto failed
 :missing
-echo Missing AETHER source or Horizons data. Check that this folder contains the full nasa-observatory checkout.
+echo Missing AETHER source or Horizons data. Check that this folder contains the full Worlds 1.2 checkout.
 goto failed
 :launch
-echo AETHER Observatory 1.1
+echo AETHER Observatory 1.2
 echo Loading source from "%CD%"
 "%engine%" --headless --path . --import
 if errorlevel 1 goto failed

@@ -25,6 +25,10 @@ var clock_source: Label
 var mode_button_nasa: Button
 var scout_controls: Array[Node] = []
 var nasa_controls: Array[Node] = []
+var star_catalog = preload("res://world/star_names.gd").new()
+var stars_enabled := false
+var star_button: Button
+var daylight: Button
 var solar_image: TextureRect
 var image_button: Button
 var refresh_button: Button
@@ -180,11 +184,17 @@ func refresh() -> void:
             flight.text = "Orbit camera"
             instructions.text = "Right drag   Orbit      /      Wheel   Zoom      /      F   Free flight      /      O   Jupiter observer"
     if app.dated:
+        if not app.travel.is_traveling():
+            var eclipse: String = app.PlanetLight.eclipse_note(app.selected_destination_id,app.simulation)
+            if not eclipse.is_empty():
+                body_info.text = eclipse
         if solar_image.visible:
             body_label.text = "Sun"
             body_info.text = "SDO   /   AIA 171 Å"
             instructions.text = "Esc   Close solar image      /      N   Exit NASA data"
         instructions.text = instructions.text.replace("O   Jupiter observer","O   Exit NASA")
+        star_button.disabled = solar_image.visible
+        daylight.disabled = not app.watching or app.travel.is_traveling() or solar_image.visible
         refresh_button.disabled = fetching or Time.get_ticks_msec() < cooldown_until
     queue_redraw()
 
@@ -192,6 +202,8 @@ func _draw() -> void:
     if not is_instance_valid(app):
         return
     draw_line(Vector2(35,81),Vector2(1165,81),LINE)
+    if stars_enabled and app.dated and not solar_image.visible:
+        star_catalog.paint(self,app.camera,app.unified_meshes)
     for i in map_labels.size():
         var tag := map_labels[i]
         tag.visible = false
@@ -220,6 +232,8 @@ func _setup_nasa() -> void:
     solar_image = TextureRect.new()
     download = HTTPRequest.new()
     var first := get_child_count()
+    star_button = button_at(967,616,200,39,"Star names    K",toggle_stars)
+    daylight = button_at(35,640,174,39,"Day side    V",app.sunlit_view)
     panel(915,117,252,477)
     label_at(933,135,"A T L A S    /    J P L",14,MINT)
     label_at(933,162,"Shadow watch",21)
@@ -266,6 +280,11 @@ func show_mode() -> void:
         mode_title.text = "01    /    JOVIAN SYSTEM"
         clock_source.text = "SIMULATED ORBITS    /    NO REAL DATES"
         mode_button_nasa.text = "NASA data    N"
+
+func toggle_stars() -> void:
+    stars_enabled = not stars_enabled
+    star_button.text = "Hide names    K" if stars_enabled else "Star names    K"
+    queue_redraw()
 
 func toggle_image() -> void:
     solar_image.visible = not solar_image.visible

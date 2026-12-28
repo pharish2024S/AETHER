@@ -1,6 +1,20 @@
-# AETHER Observatory • Earth 1.1
+# AETHER Observatory • Worlds 1.2
 
 A Godot 4.8 Solar System explorer with two clocks. The sandbox starts at Jupiter with four moons and a synthetic transit search. The observatory uses a day of NASA/JPL Horizons positions. Both work offline without an account, API key or Python installation.
+
+## New in Worlds 1.2
+
+Fly to the Sun, Moon, Jupiter or any of the four Galilean moons using the left panel. After arrival, try **V** to frame the day side. Your simulation time and pause state stay the same. Eclipses still block sunlight. Io starts in Jupiter’s shadow on the bundled day and is in sunlight by 01:00 UT. The eclipse indicator uses approximate spherical geometry.
+
+| In the observatory | Action |
+|---|---|
+| **V** or **Day side** | Reframe the selected object after arrival in orbit mode |
+| **K** or **Star names** | Toggle labels for bright stars, with up to nine names in the open center of the view |
+| **F4** | Open camera and graphics settings. Turn off **Fine terrain & solar effects** to reduce shading work on integrated graphics |
+| **H** | Hide or restore the interface |
+| **Space** | Freeze or resume orbital motion and surface animation |
+
+Small disks skip fine terrain shading. Mipmaps reduce fine texture detail with distance. The new Godot project name has its own settings folder. If you adjusted the controls in 1.1, check F4 again. The Windows launcher uses the source in the current folder.
 
 ## Try the observatory
 
@@ -9,7 +23,7 @@ A Godot 4.8 Solar System explorer with two clocks. The sandbox starts at Jupiter
 3. Choose **View solar disk** for a separate 171 Å ultraviolet image. The bundled frame was captured on 28 December 2026 at 02:46:58 UT. **Fetch latest image** requests a new frame from NASA SDO, with a one-minute cooldown. The old image stays visible on failure. The capture time is printed on the image. This optional action is the only in-game network request.
 4. Press **Esc** to close the image. Press **N** to return to the Jupiter sandbox with its previous clock, speed and pause state. If you are in the local Earth/Moon lesson, press **T** first to return to Jupiter.
 
-Earth blends day and night composites, drifting clouds, ocean highlights and a thin atmospheric glow. Cloud movement, surface orientation, shadows and color are illustrative. The 3D Sun remains procedural. The solar image and the orbital playback use independent timestamps.
+Earth blends day and night composites, drifting clouds, ocean highlights and a thin atmospheric glow. Cloud movement, surface orientation, shadows and color are illustrative. The 3D Sun uses a stylized projection of the bundled SDO image and procedural granulation. Its far side repeats the visible hemisphere. Updating the separate solar viewer leaves this texture unchanged. The solar image and the orbital playback use independent timestamps.
 
 ### Data and reproducibility
 
@@ -21,8 +35,8 @@ To replace the bundled day, close the project and run `python tools/download_hor
 
 1. Open the folder containing this branch’s `project.godot` and `observatory.tscn`. If you downloaded the repository ZIP, extract it first.
 2. Use [Godot 4.8 for Windows x86_64](https://godotengine.org/download/windows/). Double-click **Start-AETHER.cmd** to import and run the source in this folder. It checks the `GODOT4` environment variable for the full executable path and then tries the standard extracted 4.8 folder in Downloads. It does not require a packaged game.
-3. Alternatively, import this folder’s `project.godot` in Godot, open **AETHER Observatory - Earth 1.1** and press **F5**. Running the individual `main.tscn` scene with F6 opens the legacy sandbox.
-4. Check for **OBSERVATORY 1.1** under the logo and Earth in the center. Click the game window for keyboard control.
+3. Alternatively, import this folder’s `project.godot` in Godot, open **AETHER Observatory - Worlds 1.2** and press **F5**. Running the individual `main.tscn` scene with F6 opens the legacy sandbox.
+4. Check for **OBSERVATORY 1.2** under the logo and Earth in the center. Click the game window for keyboard control.
 5. Press **N** to enter the Jupiter sandbox. Look for **7 matches / 30 days**. Press **1** for Io and Callisto on simulation day 1 at 19:30. Press **P** to replay their crossing from the beginning. It stops automatically. Use **Home** at any time to restart.
 
 The default viewport is 1200 × 750 and uses Compatibility rendering. For a smaller window without changing the HUD use the window override settings. To monitor performance, open the Godot debugger's Monitors tab while running.
@@ -198,6 +212,7 @@ $godot = "C:\path\to\Godot_v4.8-stable_win64_console.exe"
 & $godot --headless --script tests/orbits.gd
 & $godot --headless --script tests/observatory.gd
 & $godot --headless --script tests/earth_start.gd
+& $godot --headless --script tests/worlds.gd
 & $godot --headless --script atlas/run.gd -- 0
 ```
 
@@ -213,7 +228,7 @@ New-Item -ItemType Directory -Force build | Out-Null
 
 ## Sandbox Jupiter model
 
-Distances use Jupiter's equatorial radius as one scene unit. The clock counts simulated days from a fictional starting alignment. The moons follow circular, coplanar paths at approximately constant sidereal rates. Jupiter is slightly flattened. Surface art and the background sky are generated illustrations. The model ignores light time, mutual gravity, observer motion and orbital perturbations. ATLAS detects the moons themselves crossing the disk. It does not calculate their shadows. Do not use this build to predict real observations.
+Distances use Jupiter's equatorial radius as one scene unit. The clock counts simulated days from a fictional starting alignment. The moons follow circular, coplanar paths at approximately constant sidereal rates. Jupiter is slightly flattened. The sandbox shares the observatory’s surface maps and star field, with a fixed illustrative Sun direction. The model ignores light time, mutual gravity, observer motion and orbital perturbations. ATLAS detects the moons themselves crossing the disk. It does not calculate their shadows. Do not use this build to predict real observations.
 
 Reference values for [Jupiter's radius](https://ssd.jpl.nasa.gov/planets/phys_par.html), [satellite orbital sizes](https://ssd.jpl.nasa.gov/sats/elem/sep.html) and [moon radii](https://ssd.jpl.nasa.gov/sats/phys_par/) come from JPL. The approximate sidereal periods are sandbox constants. The textures are included. Optional art/bake.py regenerates them with NumPy, SciPy and Pillow.
 
@@ -226,6 +241,14 @@ Reference values for [Jupiter's radius](https://ssd.jpl.nasa.gov/planets/phys_pa
 
 The Earth-centered view is in world/solar_view.gd. The orbital model lives in world/solar.gd. Next, bring in the remaining planets, dwarf planets, satellite and small-body catalogs. For observer-specific predictions, validate light-time corrections and topocentric viewing geometry. An observation planner can then choose search tools, keep mission history and revise a plan when the available data are insufficient.
 
+## Worlds 1.2 sources and limits
+
+- [Cassini PIA07782](https://science.nasa.gov/photojournal/cassinis-best-maps-of-jupiter-cylindrical-map/), NASA/JPL/Space Science Institute. Resampled cylindrical color mosaic. The animation adds slight band drift around the Great Red Spot. Its position and weather are illustrative.
+- [Io](https://science.nasa.gov/resource/io-3d-model/), [Europa](https://science.nasa.gov/resource/europa-3d-model/), [Ganymede](https://science.nasa.gov/resource/ganymede-3d-model/) and [Callisto](https://science.nasa.gov/resource/callisto-3d-model/), NASA Visualization Technology Applications and Development (VTAD). The 2K JPEGs use the base color images from the glTF models. Surface contrast approximates relief, with simulated heat emission in dark areas on Io, ice reflections on Europa, stronger grooves on Ganymede and bright craters on Callisto. Hot spots are artistic, with no eruption monitoring.
+- [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/), Ernie Wright / NASA Goddard, LRO LROC and LOLA science teams. A 4K LROC color map and a reduced 8-bit version of the LOLA 16-pixel-per-degree elevation grid drive the lunar surface shading. Relief affects light, without displacing the mesh or changing collision geometry.
+- [Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851/), Ernie Wright / NASA Goddard. The celestial J2000 EXR map was tone-adjusted and converted to a 4K JPEG. The optional labels use 148 named entries brighter than magnitude 3 from the [IAU WGSN Naked Eye Catalog](https://exopla.net/star-names/database/naked-eye-catalog/), with J2000 right ascension, declination and visual magnitude. The sky uses a fixed obliquity transformation. Proper motion and precession are omitted.
+- The Sun’s glow, streamers and loops are simulated. Solar and Jovian motion is tied to playback time. The packaged one-day orbit sample is unchanged.
+
 ## Data and imagery credits
 
 - Daylight map from [Blue Marble Next Generation, December](https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-topography-bathymetry/december/world.topo.bathy.200412.3x5400x2700.jpg), Reto Stöckli, NASA GSFC. Resampled to 2048 × 1024.
@@ -236,6 +259,6 @@ The Earth-centered view is in world/solar_view.gd. The orbital model lives in wo
 
 
 - Legacy Earth surface map from [Three.js examples](https://threejs.org/examples/textures/planets/earth_atmos_2048.jpg). The Three.js license is in art/three-license.txt.
-- Moon surface map from [NASA Scientific Visualization Studio, CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/), Ernie Wright, NASA Goddard, LRO/LROC, Arizona State University. [Source texture](https://svs.gsfc.nasa.gov/vis/a000000/a004700/a004720/lroc_color_2k.jpg).
-- The Sun is a stylized procedural texture generated with art/sun.py.
+- Legacy 2K Moon surface map from [NASA Scientific Visualization Studio, CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/), Ernie Wright, NASA Goddard, LRO/LROC, Arizona State University. [Source texture](https://svs.gsfc.nasa.gov/vis/a000000/a004700/a004720/lroc_color_2k.jpg).
+- Legacy solar granulation comes from art/sun.py.
 - See [NASA on lunar phases](https://science.nasa.gov/moon/top-moon-questions/), [Moon facts](https://science.nasa.gov/moon/facts/) and [JPL planetary parameters](https://ssd.jpl.nasa.gov/planets/phys_par.html).

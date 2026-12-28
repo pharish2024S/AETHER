@@ -49,8 +49,9 @@ var unified_rendering_active := false
 
 func _ready() -> void:
     var sky := Sky.new()
-    var panorama := PanoramaSkyMaterial.new()
-    panorama.panorama = load("res://assets/stars.png")
+    var panorama := ShaderMaterial.new()
+    panorama.shader = preload("res://world/celestial_sky.gdshader")
+    panorama.set_shader_parameter("panorama",load("res://assets/observatory/sky.jpg"))
     sky.sky_material = panorama
     var env := Environment.new()
     env.background_mode = Environment.BG_SKY
@@ -85,6 +86,8 @@ func _ready() -> void:
     travel.configure(navigation, camera, _travel_target, _unified_navigation_bodies,
         _update_travel_render_frame)
     _create_unified_meshes()
+    navigation_settings.detail_changed.connect(_set_detail)
+    _set_detail(navigation_settings.detail.button_pressed)
     update_bodies()
     search()
 
@@ -97,13 +100,28 @@ func make_body(title: String, radius: float) -> MeshInstance3D:
     sphere.radial_segments = 128 if radius > 0.5 else 48
     sphere.rings = 64 if radius > 0.5 else 24
     var surface := StandardMaterial3D.new()
-    surface.albedo_texture = load("res://assets/" + title.to_lower() + ".png")
+    surface.albedo_texture = load(Catalog.get_body(title.to_lower()).rendering.texture)
     surface.roughness = 1.0
     surface.metallic_specular = 0.0
     sphere.material = surface
     body.mesh = sphere
     add_child(body)
+    PlanetLight.setup(body,title.to_lower())
     return body
+
+func _set_detail(enabled: bool) -> void:
+    for body in unified_meshes.values() + [planet] + moons:
+        PlanetLight.set_detail(body,enabled)
+    if solar != null:
+        for body in solar.bodies:
+            PlanetLight.set_detail(body,enabled)
+
+func sunlit_view() -> void:
+    if not dated or travel.is_traveling() or not watching:
+        return
+    var keep_pause := paused
+    frame_observation(selected_destination_id,day)
+    paused = keep_pause
 
 func search() -> void:
     if dated:
@@ -266,6 +284,12 @@ func update_bodies() -> void:
             navigation.position_km = navigation.position_km.add(shift)
             navigation.render_origin_km = navigation.render_origin_km.add(shift)
         navigation.update_bodies(_unified_navigation_bodies())
+    if not unified_rendering_active:
+        # The sandbox retains its illustrative light and transit geometry.
+        var light_dir := Vector3(-0.36,0.23,0.90).normalized()*778500000.0
+        PlanetLight.illuminate(planet,"jupiter",day,light_dir,[])
+        for moon in moons:
+            PlanetLight.illuminate(moon,moon.name.to_lower(),day,light_dir,[])
     planet.rotation.y = fmod(day * TAU / 0.41354, TAU)
     for i in moons.size():
         moons[i].position = System.position_at(i, day)
@@ -285,6 +309,7 @@ func toggle_system() -> void:
         solar = SolarView.new()
         add_child(solar)
         solar.setup(self,layer)
+        _set_detail(navigation_settings.detail.button_pressed)
     sun.visible = not earth_mode
     ui.visible = not earth_mode
     solar.visible = earth_mode
@@ -338,6 +363,12 @@ func _process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
     if not earth_mode and event is InputEventKey and event.pressed and not event.echo:
+        if event.keycode == KEY_K and dated and not ui.solar_image.visible:
+            ui.toggle_stars()
+            return
+        if event.keycode == KEY_V and dated and not ui.solar_image.visible:
+            sunlit_view()
+            return
         if event.keycode == KEY_N:
             toggle_observatory()
             return
@@ -593,8 +624,8 @@ func frame_observation(id: String, epoch_day: float) -> void:
     ephemeris.apply(simulation,day)
     var center: Coordinates.Coordinate = simulation.position_of(id)
     var radius: float = Catalog.get_body(id).physical.radius_km
-    var light_dir := -center.to_vector3().normalized()
-    var angle := 1.08 if id == "earth" else 0.29
+    var light_dir := Vector3.BACK if id == "sun" else -center.to_vector3().normalized()
+    var angle := 1.08 if id == "earth" else (0.29 if id == "jupiter" else 0.65)
     var normal := light_dir.rotated(Vector3.UP, angle)
     camera.set_perspective(56.0,0.003,350.0)
     camera.position = normal * travel.arrival_distance_for_radius(1.0,56.0)

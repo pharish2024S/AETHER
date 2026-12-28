@@ -36,7 +36,7 @@ func setup(sim, layer: CanvasLayer) -> void:
             mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
             mat.albedo_texture = load("res://assets/sun.png")
         else:
-            mat.albedo_texture = load("res://assets/" + obj.name.to_lower() + ".jpg")
+            mat.albedo_texture = load(PlanetLight.Catalog.get_body(obj.name.to_lower()).rendering.texture)
         sphere.material = mat
         obj.mesh = sphere
         add_child(obj)

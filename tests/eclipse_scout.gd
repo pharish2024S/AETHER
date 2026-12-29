@@ -2,6 +2,7 @@ extends SceneTree
 
 const Scout = preload("res://atlas/eclipse_scout.gd")
 const Coordinates = preload("res://world/precision.gd")
+var reads := 0
 var checks := 0
 var failures := 0
 
@@ -15,6 +16,7 @@ func check(ok: bool, label: String) -> void:
         printerr("FAIL ",label)
 
 func sample(id: String, day: float) -> Coordinates.Coordinate:
+    reads += 1
     if id == "sun":
         return Coordinates.Coordinate.new(0.0,0.0,100000000.0)
     if id == "jupiter":
@@ -54,6 +56,14 @@ func run() -> void:
     check(not job.step(1) and not job.finished,"incremental job yields")
     job.cancel()
     check(job.step(100) and job.results().is_empty(),"cancellation discards results")
+    var finished := Scout.Job.new(["io"],0.0,1.0,Callable(self,"sample"),3600.0)
+    while not finished.step(5):
+        pass
+    var before := reads
+    var events := finished.results()
+    check(reads == before,"ranking must not resample the full day")
+    check(events.size()==1 and events[0].coverage > 0.99,"incremental search finds totality")
+    check(events.size()==1 and absf(float(events[0].peak_day)-0.5)<0.1,"peak falls in the window")
     var view = load("res://observatory.tscn").instantiate()
     root.add_child(view)
     view.set_process(false)

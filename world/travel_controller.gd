@@ -11,6 +11,7 @@ var camera: Camera3D
 var target_provider: Callable
 var bodies_provider: Callable
 var frame_provider: Callable
+var belt_zone := preload("res://world/belt_zone.gd").new()
 var state: State = State.IDLE
 var destination_id := ""
 var destination_name := ""
@@ -92,6 +93,9 @@ func begin(target_id: String) -> bool:
                 _launch_body = str(body.get("id", ""))
     _detour = _route_offset(_start_position, _arrival_position(target_position))
     duration_seconds = duration_for_distance(initial_distance)
+    var end := _arrival_position(target_position)
+    duration_seconds = belt_zone.plan(_start_position,end,_route_point.bind(target_position,end),
+        duration_seconds,maximum_duration_seconds)
     elapsed_seconds = 0.0
     progress = 0.0
     estimated_arrival_seconds = duration_seconds
@@ -143,32 +147,14 @@ func tick(delta: float) -> void:
         if origin != null:
             _start_position = origin.add(_launch_offset)
     var arrival_position: Coordinates.Coordinate = _arrival_position(target_position)
-    var control := Coordinates.Coordinate.new(
-        (_start_position.x + arrival_position.x) * 0.5,
-        (_start_position.y + arrival_position.y) * 0.5,
-        (_start_position.z + arrival_position.z) * 0.5).add(_detour)
-    var position := _quadratic(_start_position, control, arrival_position, _path_fraction(progress))
-    # Turn around the target at constant range for this frame. A straight
-    # line to a sunlit viewpoint can pass through the planet from behind.
-    if _arrival_axis != Vector3.ZERO and progress > 0.5:
-        var offset := position.subtract(target_position)
-        var dir := offset.to_vector3().normalized()
-        var weight := _smoothstep(2.0 * progress - 1.0)
-        var yaw := atan2(dir.x,dir.z)
-        var turn := angle_difference(yaw,atan2(_arrival_axis.x,_arrival_axis.z))
-        turn += TAU * roundf((_yaw_change - turn) / TAU)
-        yaw += turn * weight
-        var pitch := lerpf(asin(clampf(dir.y,-1.0,1.0)),asin(_arrival_axis.y),weight)
-        var radius := offset.length()
-        position = target_position.add(Coordinates.Coordinate.new(
-            sin(yaw)*cos(pitch)*radius,sin(pitch)*radius,cos(yaw)*cos(pitch)*radius))
-        arrival_position = position
+    var phase := belt_zone.path_time(progress)
+    var position := _route_point(phase,target_position,arrival_position)
     var previous: Coordinates.Coordinate = _previous_position
     navigation.position_km = position
     if frame_provider.is_valid():
         frame_provider.call(position, target_position, _destination_radius_km)
     navigation.sync_to_camera()
-    _orient_camera(target_position, progress)
+    _orient_camera(target_position, phase)
     var displacement: Coordinates.Coordinate = position.subtract(previous)
     current_travel_speed_km_s = displacement.length() / delta
     remaining_distance_km = position.subtract(target_position).length()
@@ -179,14 +165,36 @@ func tick(delta: float) -> void:
     navigation.last_frame_fps = 1.0 / delta
     _previous_position = Coordinates.Coordinate.new(position.x, position.y, position.z)
     if progress >= 1.0:
-        navigation.position_km = arrival_position
         navigation.velocity_km_s = Vector3.ZERO
         navigation.current_speed_km_s = 0.0
         navigation.last_displacement_km = 0.0
         navigation.sync_to_camera()
-        remaining_distance_km = arrival_position.subtract(target_position).length()
+        remaining_distance_km = position.subtract(target_position).length()
         current_travel_speed_km_s = 0.0
         state = State.IDLE
+
+func _route_point(phase: float, target_position: Coordinates.Coordinate,
+        arrival_position: Coordinates.Coordinate) -> Coordinates.Coordinate:
+    var control := Coordinates.Coordinate.new(
+        (_start_position.x + arrival_position.x) * 0.5,
+        (_start_position.y + arrival_position.y) * 0.5,
+        (_start_position.z + arrival_position.z) * 0.5).add(_detour)
+    var position := _quadratic(_start_position, control, arrival_position, _path_fraction(phase))
+    # Turn around the target at constant range for this frame. A straight
+    # line to a sunlit viewpoint can pass through the planet from behind.
+    if _arrival_axis != Vector3.ZERO and phase > 0.5:
+        var offset := position.subtract(target_position)
+        var dir := offset.to_vector3().normalized()
+        var weight := _smoothstep(2.0 * phase - 1.0)
+        var yaw := atan2(dir.x,dir.z)
+        var turn := angle_difference(yaw,atan2(_arrival_axis.x,_arrival_axis.z))
+        turn += TAU * roundf((_yaw_change - turn) / TAU)
+        yaw += turn * weight
+        var pitch := lerpf(asin(clampf(dir.y,-1.0,1.0)),asin(_arrival_axis.y),weight)
+        var radius := offset.length()
+        position = target_position.add(Coordinates.Coordinate.new(
+            sin(yaw)*cos(pitch)*radius,sin(pitch)*radius,cos(yaw)*cos(pitch)*radius))
+    return position
 
 func _path_fraction(time: float) -> float:
     # Interpolate the log ratio of distance from departure to distance left.

@@ -256,12 +256,14 @@ func open() -> void:
     show()
     _cancel_scan()
     _clear_cards()
-    scan_status.text = "Select a parent and scan the remaining day."
+    scan.disabled = not app.dated
+    scan_status.text = "Select a parent and scan the remaining day." if app.dated else "Switch to JPL mode to scan eclipses."
     return_button.visible = has_eclipse_return
     refresh()
     query.grab_focus()
 
 func close() -> void:
+    _cancel_scan()
     get_viewport().gui_release_focus()
     if restore_mouse: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
     hide()
@@ -271,7 +273,7 @@ func _process(_delta: float) -> void:
     if not app.dated:
         _cancel_scan()
         return
-    if scan_job.step(12):
+    if scan_job.step(72):
         var token: int = scan_token
         var completed: Array[Dictionary] = scan_job.results()
         scan_job = null
@@ -282,6 +284,8 @@ func _process(_delta: float) -> void:
             scan_cache[scan_key] = completed
             scan_result_key = scan_key
             _show_eclipse_results(completed)
+    else:
+        scan_status.text = "Scanning %d moons    /    %d%%" % [scan_job.satellites.size(),scan_job.percent_complete()]
 
 func _input(event: InputEvent) -> void:
     if visible and event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
@@ -365,7 +369,8 @@ func _cancel_scan() -> void:
     if scan_job != null: scan_job.cancel()
     scan_job = null
     if is_instance_valid(cancel): cancel.disabled = true
-    if is_instance_valid(scan): scan.disabled = false
+    if is_instance_valid(scan): scan.disabled = not app.dated
+    if is_instance_valid(scan_status) and visible and app.dated: scan_status.text = "Scan cancelled."
 
 func _clear_cards() -> void:
     if not is_instance_valid(eclipse_results): return
@@ -409,15 +414,13 @@ func _ut(day_value: float) -> String:
 func _view_eclipse(event: Dictionary) -> void:
     close()
     app.frame_eclipse(str(event.moon_id), float(event.peak_day))
-    has_eclipse_return = true
 
 func _select_eclipse(index: int) -> void:
     if index >= 0 and index < scan_results.size(): _view_eclipse(scan_results[index])
 
 func _return_from_eclipse() -> void:
+    close()
     app.return_from_eclipse()
-    has_eclipse_return = false
-    return_button.hide()
 
 func _select(index: int) -> void:
     var row: Array = results.get_item_metadata(index)

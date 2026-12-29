@@ -102,15 +102,24 @@ void fragment() {
         float shade = texture(cloud_map,uv+vec2(0.0015,-0.001)).r;
         vec3 night = texture(night_map,UV).rgb;
         float lit = smoothstep(-0.12,0.12,mu);
-        float water = smoothstep(0.02,0.14,base.b-base.r);
-        vec3 day = base * vec3(1.03,1.09,1.17) * (1.0 - 0.4 * shade);
-        float gleam = pow(max(0.0,dot(n,normalize(sun_dir + v + vec3(0.00001)))),80.0);
-        day += vec3(0.7,0.85,1.0) * gleam * water * 0.65;
-        color = (0.04 + direct) * mix(day,vec3(1.05),cloud);
+        // Blue dominance is a visual ocean mask, not a land classification.
+        float water = smoothstep(0.025,0.14,base.b-max(base.r,base.g));
+        float facing = clamp(dot(n,v),0.0,1.0);
+        float horizon = 1.0 - facing;
+        vec3 day = base * mix(vec3(1.03,1.06,1.04),vec3(1.02,1.04,0.93),water);
+        day *= 1.0 - 0.32 * shade;
+        vec3 halfway = normalize(sun_dir + v + vec3(0.00001));
+        float gleam = pow(clamp(dot(n,halfway),0.0,1.0),105.0);
+        float reflection = water * gleam * (0.23 + 0.32*horizon*horizon);
+        day += vec3(0.97,0.97,1.0) * reflection;
+        color = (0.04 + direct) * mix(day,vec3(1.01),cloud);
         color += night * (1.0 - lit) * (1.0 - 0.58*cloud) * 1.36;
-        float rim = pow(clamp(1.0-dot(v,n),0.0,1.0),3.0);
-        color += vec3(0.12,0.55,1.0)*rim*(0.17+0.82*smoothstep(-0.20,0.32,mu));
-        color += vec3(0.32,0.11,0.025)*rim*exp(-abs(mu)*12.0);
+        // Blend toward sunlit haze at shallow viewing angles without clipping ice.
+        float rim = horizon*horizon*horizon;
+        float twilight = 1.0 - smoothstep(0.0,0.18,abs(mu));
+        float skylight = smoothstep(-0.18,0.35,mu) * (1.0-0.96*cover);
+        vec3 sky = mix(vec3(0.32,0.63,0.97),vec3(0.93,0.49,0.26),twilight);
+        color = mix(color,sky,rim*(0.025 + 0.67*skylight));
     }
     if (kind == 8) {
         float limb = pow(1.0 - max(0.0,dot(n,v)),2.4);

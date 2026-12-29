@@ -1,6 +1,31 @@
-# AETHER Observatory • System map 1.7
+# AETHER Observatory • Explorer 1.8-preview
 
 A Godot 4.8 Solar System explorer with two clocks. The sandbox starts at Jupiter with four moons and a synthetic transit search. The observatory uses a day of NASA/JPL Horizons positions. Both work offline without an account, API key or Python installation.
+
+## Explorer controls
+
+**Esc** reveals the controls in JPL orbit view. In free flight it releases the cursor. Right-click empty space to resume mouse look. **X** brakes immediately. The progress line during cinematic travel shows elapsed flight time. The orbit readout measures height above the selected target’s reference sphere. Free flight identifies the nearest surface. The JPL sidebar shows center-to-center distances, catalog orbital periods and a shortcut to the relevant moon directory or system map. The separate Jupiter shadow search uses two-minute samples. Press **F3** for diagnostics.
+
+The observatory pauses at the end of the bundled day. **Replay** restarts that day at your current destination. **Reset** goes back to Earth. Switch to the sandbox with **N**.
+
+## Ask ATLAS • offline preview
+
+Press **/** or choose **Ask ATLAS** in the JPL observatory. The chat holds the clock and stops manual motion while you type. Press **Enter** to send and **Esc** to close. Try these conversations.
+
+- **Compare Ceres and Vesta** → **Fly to the smaller one**. ATLAS compares catalog radii, measures the distance between centers at the current JPL time and remembers the pair. Vesta shows false-color topography. Both bodies now approach on the day side.
+- **Find eclipses around Jupiter** → **Show it**. Reopen ATLAS and type **Return** to restore your previous destination, camera angle, zoom, time and playback speed. Free flight resumes at rest. The Moon Directory shares this return point. Leaving JPL mode clears it.
+- **Show me the best eclipse** scans all flyable moons, ranks the results and pauses at the best sampled peak automatically. Use **Cancel** during the scan or close the panel to stop it.
+- **Where am I?** reports the nearest body and selected destination. **Fly to Titan** uses the existing camera controls. **X** still stops a flight.
+
+The preview recognizes specific phrases. It runs locally without a language model or network call. The history and last comparison stay in memory until you leave JPL mode. Eclipse searches cover the remainder of the bundled UT day at two-minute intervals. Results estimate how much of the Sun a parent blocks at a moon’s center. Short events can be missed. ATLAS ranks coverage first, then duration within the search window. A new search is needed if the clock changes before you view the result.
+
+## Fly through the main belt
+
+The main belt is always present in the 3D explorer. Look along the plane of the planets for an amber band, or press **L** in orbit to frame it above the planet. From Jupiter and beyond, look back toward the Sun. Press **V** in JPL mode for a day-side view.
+
+Fly from Earth to Jupiter in the main explorer. The crossing happens automatically. When **Main belt** appears, press **F** to take control, use **WASD** to pass between rocks, scroll to change speed and press **X** to brake. Press **G** to resume the trip to your selected destination. **H** hides the controls for an uninterrupted view. The **F4** fine detail setting adjusts how far the rocks are drawn.
+
+The distant band is an enhanced visualization with illustrative grains between catalog objects. The larger rocks follow estimated orbits from the same offline JPL sample as the map. Their sizes are exaggerated, their shapes are illustrative and they do not collide with the camera. Ceres and Vesta retain their separate destination models. See [the belt notes](docs/map.md) for the scale and time conventions.
 
 ## System map preview
 
@@ -14,7 +39,7 @@ The offline snapshot lists 461 moons, including Earth’s Moon and the Pluto sys
 
 ## Developing with Codex
 
-Open **AETHER.code-workspace** in VS Code. Choose **Tasks → Run Task → AETHER verify**, or run `python tools/verify.py` from the project root using Python 3.10+ and Godot 4.8. Set `GODOT4` to the full path of the Godot console executable if automatic detection fails. Windows launch and benchmark tasks are included. [AGENTS.md](AGENTS.md) describes the coding workflow and [the map guide](docs/map.md) includes a prompt for the next Ceres flight mission.
+Open **AETHER.code-workspace** in VS Code. Choose **Tasks → Run Task → AETHER verify**, or run `python tools/verify.py` from the project root using Python 3.10+ and Godot 4.8. Set `GODOT4` to the full path of the Godot console executable if automatic detection fails. Windows launch and benchmark tasks are included. [AGENTS.md](AGENTS.md) describes the coding workflow and [the map guide](docs/map.md) explains the two clocks and data sources.
 
 ## Flight and performance
 
@@ -63,7 +88,7 @@ Small disks skip fine terrain shading. Mipmaps reduce fine texture detail with d
 3. Choose **View solar disk** for a separate 171 Å ultraviolet image. The bundled frame was captured on 28 December 2026 at 02:46:58 UT. **Fetch latest image** requests a new frame from NASA SDO, with a one-minute cooldown. The old image stays visible on failure. The capture time is printed on the image. This optional action is the only in-game network request.
 4. Press **Esc** to close the image. Press **N** to return to the Jupiter sandbox with its previous clock, speed and pause state. If you are in the local Earth/Moon lesson, press **T** first to return to Jupiter.
 
-Earth blends day and night composites, drifting clouds, ocean highlights and a thin atmospheric glow. Cloud movement, surface orientation, shadows and color are illustrative. The 3D Sun uses a stylized projection of the bundled SDO image and procedural granulation. Its far side repeats the visible hemisphere. Updating the separate solar viewer leaves this texture unchanged. The solar image and the orbital playback use independent timestamps.
+Earth blends day and night composites, drifting clouds, ocean highlights and a thin atmospheric glow. The ocean mask estimates water from the color of the day map. Saturn’s shadow on the rings uses the Sun’s apparent size and a screen-space filter. The warm light within that shadow is illustrative. Cloud movement, surface orientation, shadows and color are illustrative. The 3D Sun uses a stylized projection of the bundled SDO image and procedural granulation. Its far side repeats the visible hemisphere. Updating the separate solar viewer leaves this texture unchanged. The solar image and the orbital playback use independent timestamps.
 
 ### Data and reproducibility
 
@@ -75,8 +100,8 @@ To replace the bundled day, close the project and run `python tools/download_hor
 
 1. Open the folder containing this branch’s `project.godot` and `observatory.tscn`. If you downloaded the repository ZIP, extract it first.
 2. Use [Godot 4.8 for Windows x86_64](https://godotengine.org/download/windows/). Double-click **Start-AETHER.cmd** to import and run the source in this folder. It checks the `GODOT4` environment variable for the full executable path and then tries the standard extracted 4.8 folder in Downloads. It does not require a packaged game.
-3. Alternatively, import this folder’s `project.godot` in Godot, open **AETHER Observatory - Solar System 1.7** and press **F5**. Running the individual `main.tscn` scene with F6 opens the legacy sandbox.
-4. Check for **OBSERVATORY 1.7** under the logo and Earth in the center. Click the game window for keyboard control.
+3. Alternatively, import this folder’s `project.godot` in Godot, open **AETHER Observatory - Solar System 1.8-preview** and press **F5**. Running the individual `main.tscn` scene with F6 opens the legacy sandbox.
+4. Check for **OBSERVATORY 1.8-preview** under the logo and Earth in the center. Click the game window for keyboard control.
 5. Press **N** to enter the Jupiter sandbox. Look for **7 matches / 30 days**. Press **1** for Io and Callisto on simulation day 1 at 19:30. Press **P** to replay their crossing from the beginning. It stops automatically. Use **Home** at any time to restart.
 
 The default viewport is 1200 × 750 and uses Compatibility rendering. For a smaller window without changing the HUD use the window override settings. To monitor performance, open the Godot debugger's Monitors tab while running.

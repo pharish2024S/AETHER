@@ -10,8 +10,11 @@ func setup(navigation_controller: AetherNavigationController) -> void:
     # Keep the normal telemetry strip out of the destination and orbit panels.
     # F3 diagnostics intentionally expand below this compact baseline.
     position = Vector2(252, 87)
-    size = Vector2(650, 24)
+    size = Vector2(696, 24)
+    horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     add_theme_color_override("font_color", Color("adbed3"))
+    add_theme_color_override("font_outline_color",Color("020912"))
+    add_theme_constant_override("outline_size",4)
     add_theme_font_size_override("font_size", 13)
     mouse_filter = Control.MOUSE_FILTER_IGNORE
     refresh()
@@ -19,10 +22,13 @@ func setup(navigation_controller: AetherNavigationController) -> void:
 func refresh() -> void:
     if controller == null:
         return
-    text = "Speed %s    /    Set %s    /    %s  +%s" % [
+    text = "Speed %s    /    Set %s    /    Nearest  %s  +%s" % [
         Navigation.format_speed(controller.current_speed_km_s),
         Navigation.format_speed(controller.selected_speed_km_s), controller.nearest_name,
         Navigation.format_distance(controller.nearest_surface_distance_km)]
+    if not diagnostics_visible and controller.mode != Navigation.Mode.FREE:
+        text = "Target   %s    /    %s above reference surface" % [
+            controller.target_name, Navigation.format_distance(controller.target_surface_distance_km)]
     if diagnostics_visible:
         var rendered: Vector3 = controller.camera.position if controller.camera != null else Vector3.ZERO
         var projection := "PERSPECTIVE" if controller.camera != null and controller.camera.projection == Camera3D.PROJECTION_PERSPECTIVE else "ORTHOGRAPHIC"

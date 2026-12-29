@@ -45,7 +45,9 @@ func refresh() -> void:
     var nav = app.app.navigation
     var free: bool = nav.camera == app.camera and nav.mode == nav.Mode.FREE
     flight.text = "FREE FLIGHT" if free else "ORBIT CAMERA"
-    instructions.text = "WASD   Fly     /     Wheel   Speed     /     Esc   Release mouse     /     F   Orbit     /     1-3   Destinations" if free else "Right drag   Orbit     /     Wheel   Zoom     /     F   Fly     /     Space   Pause     /     H   Hide     /     T   Switch"
+    instructions.text = "WASD   Fly    /    Wheel   Speed    /    X   Brake    /    Esc   Cursor    /    F   Orbit    /    1-3   Destinations" if free else "Right drag   Orbit     /     Wheel   Zoom     /     F   Fly     /     Space   Pause     /     H   Hide     /     T   Switch"
+    if free and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+        instructions.text = instructions.text.replace("Esc   Cursor","Right click   Look")
     var t: float = app.app.day
     body_name.text = Model.NAMES[app.target]
     note.text = ["Sidereal day   23 h 56 m","Orbit   27.32 days","Illustrated surface"][app.target]

@@ -34,6 +34,12 @@ var daylight: Button
 var solar_image: TextureRect
 var image_button: Button
 var refresh_button: Button
+var focus_title: Label
+var focus_details: Label
+var focus_button: Button
+var focus_system := -1
+var focus_id := ""
+var focus_second := -1
 var shadow_button: Button
 var image_state: Label
 var download: HTTPRequest
@@ -167,7 +173,7 @@ func refresh() -> void:
     if app.dated:
         var seconds := floori(app.day * 86400.0)
         time_label.text = "%02d:%02d:%02d" % [seconds/3600, (seconds/60)%60, seconds%60]
-    pause_button.text = "Play" if app.paused else "Pause"
+    pause_button.text = "Replay" if app.dated and app.day >= 1.0 else ("Play" if app.paused else "Pause")
     speed_label.text = "%.1f min / sec" % (app.SPEEDS[app.rate]*1440)
     flight.text = "Orbit camera" if app.watching else "Flight   /   %.2f radii/s" % app.fly_speed
     mode_button.text = "Free flight   F" if app.watching else "Observer   F"
@@ -181,6 +187,8 @@ func refresh() -> void:
         body_label.text = app.navigation.target_name
         var radius: float = app.Catalog.get_body(app.selected_destination_id).physical.radius_km
         body_info.text = "Radius   %d km" % roundi(radius)
+        if app.selected_destination_id == "vesta":
+            body_info.text = "%d km   /   False-color relief" % roundi(radius)
         if app.selected_destination_id in app.Catalog.Moons.FLIGHTS:
             var parent: String = app.Catalog.get_body(app.selected_destination_id).parent_id
             body_info.text = "%s   /   %.1f km radius" % [parent.capitalize(),radius]
@@ -193,7 +201,11 @@ func refresh() -> void:
             instructions.text = "X   Stop      /      F   Take control      /      O   Jupiter observer"
         elif app.can_orbit_arrival():
             flight.text = "Orbit camera"
-            instructions.text = "Right drag   Orbit      /      Wheel   Zoom      /      F   Free flight      /      O   Jupiter observer"
+            instructions.text = "Right drag   Orbit    /    Wheel   Zoom    /    L   Belt view    /    F   Free flight    /    O   Jupiter observer"
+    if not app.watching:
+        flight.text = "Free flight"
+        var look := "Mouse   Look    /    Esc   Cursor" if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else "Right click   Look"
+        instructions.text = "WASD   Fly    /    Q E   Down, up    /    %s    /    Wheel   Speed    /    X   Brake    /    F   Hold" % look
     var active_id: String = app.selected_destination_id if app.unified_rendering_active else "jupiter"
     if active_id != highlighted:
         if highlighted in destinations:
@@ -210,8 +222,10 @@ func refresh() -> void:
             body_label.text = "Sun"
             body_info.text = "SDO   /   AIA 171 Å"
             instructions.text = "Esc   Close solar image      /      N   Exit NASA data"
-        instructions.text = instructions.text.replace("O   Jupiter observer","O   Exit NASA")
+        instructions.text = instructions.text.replace("O   Jupiter observer","O   Exit JPL")
+        _refresh_focus()
         star_button.disabled = solar_image.visible
+        $AskAtlas.disabled = app.travel.is_traveling() or solar_image.visible
         daylight.disabled = not app.watching or app.travel.is_traveling() or solar_image.visible
         refresh_button.disabled = fetching or Time.get_ticks_msec() < cooldown_until
     queue_redraw()
@@ -246,6 +260,60 @@ func _draw() -> void:
         tag.position = foot + Vector2(-tag.size.x*0.5,-25 if dy < 0 else 4)
         tag.visible = true
 
+func _refresh_focus() -> void:
+    focus_button.disabled = app.travel.is_traveling() or solar_image.visible
+    if solar_image.visible:
+        focus_id = ""
+        focus_title.text = "SUN    /    SOLAR IMAGER"
+        focus_details.text = "Ultraviolet at 171 Å\nSeparate image time"
+        focus_button.text = "Solar disk open"
+        return
+    var id: String = app.selected_destination_id
+    var second := floori(app.day * 86400.0)
+    if id == focus_id and second == focus_second:
+        return
+    var body: Dictionary = app.Catalog.get_body(id)
+    var parent: String = body.parent_id
+    if id != focus_id:
+        focus_id = id
+        var kind: String = str(body.classification).replace("_"," ")
+        if kind == "natural satellite":
+            kind = "moon"
+        focus_title.text = "%s    /    %s" % [str(body.name).to_upper(),kind.to_upper()]
+        var system_name: String = parent.capitalize() if kind == "moon" else body.name
+        focus_system = app.directory.SYSTEMS.find(system_name)
+        if focus_system > 0:
+            focus_button.text = "Explore Earth's Moon" if system_name == "Earth" else "Moons of %s" % system_name
+        else:
+            focus_button.text = "Locate %s on map" % body.name
+    focus_second = second
+    if parent.is_empty():
+        var earth_km: float = app.simulation.position_of("earth").subtract(app.simulation.position_of("sun")).length()
+        focus_details.text = "%.3f AU from Earth\nLight to Earth   %.1f min" % [
+            earth_km / app.system_map.AU, earth_km / (299792.458 * 60.0)]
+        return
+    var distance: float = app.simulation.position_of(id).subtract(app.simulation.position_of(parent)).length()
+    var separation := "%.3f AU" % (distance / app.system_map.AU) if parent == "sun" else "%.0f km" % distance
+    var days := absf(float(body.orbit.orbital_period_seconds)) / 86400.0
+    var period := "%.2f days" % days if days < 1000.0 else "%.2f years" % (days / 365.25)
+    focus_details.text = "%s from %s\nOrbital period   %s" % [separation,parent.capitalize(),period]
+
+func _open_focus() -> void:
+    if focus_button.disabled:
+        return
+    if focus_system > 0:
+        app.directory.open()
+        if app.directory.visible:
+            app.directory.system.select(focus_system)
+            app.directory.refresh()
+    else:
+        app.system_map.open()
+        if app.system_map.visible:
+            if focus_id in app.system_map.ASTEROID_IDS:
+                app.system_map.inspect_name(focus_id)
+            else:
+                app.system_map.choose(focus_id)
+
 func _setup_nasa() -> void:
     solar_image = TextureRect.new()
     download = HTTPRequest.new()
@@ -253,13 +321,16 @@ func _setup_nasa() -> void:
     star_button = button_at(967,616,200,39,"Star names    K",toggle_stars)
     daylight = button_at(35,640,174,39,"Day side    V",app.sunlit_view)
     panel(915,117,252,477)
-    label_at(933,135,"A T L A S    /    J P L",14,MINT)
-    label_at(933,162,"Shadow watch",21)
-    label_at(933,198,"Jupiter   /   2 min samples",14,SOFT)
-    shadow_button = button_at(933,229,216,43,"Scanning",app.view_shadow,true)
-    label_at(933,297,"N A S A    /    S D O",14,MINT)
-    label_at(933,322,"Solar imager",21)
-    label_at(933,361,"AIA 171 Å   •   Ultraviolet",14,SOFT)
+    var ask := button_at(933,125,216,33,"Ask ATLAS     /",app.atlas_console.open)
+    ask.add_theme_color_override("font_color",MINT)
+    ask.name = "AskAtlas"
+    focus_title = label_at(933,171,"",13,MINT)
+    focus_details = label_at(933,195,"",15,INK)
+    focus_button = button_at(933,244,216,36,"",_open_focus,true)
+    label_at(933,299,"JUPITER    /    SHADOW WATCH",13,MINT)
+    shadow_button = button_at(933,322,216,35,"Scanning",app.view_shadow)
+    shadow_button.tooltip_text = "Jupiter shadow search at two-minute intervals"
+    label_at(933,370,"NASA SDO    /    AIA 171 Å",13,MINT)
     image_state = label_at(933,392,"Bundled observation\n28 Dec 2026   02:46 UT",14,SOFT)
     image_button = button_at(933,450,216,40,"View solar disk",toggle_image)
     refresh_button = button_at(933,500,216,40,"Fetch latest image",_fetch_sun)

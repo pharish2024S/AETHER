@@ -65,7 +65,7 @@ static func setup(body: MeshInstance3D, id: String) -> void:
     disk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     body.add_child(disk)
 
-static func update(body: MeshInstance3D, id: String, day: float, light: Vector3) -> void:
+static func update(body: MeshInstance3D, id: String, day: float, light: Vector3, sun_distance_km: float) -> void:
     var period: float = Catalog.get_body(id).physical.rotational_period_seconds
     var spin := -1.0 if id in ["venus","uranus"] else 1.0
     var angle := fposmod(spin * day * TAU * 86400.0 / period,TAU) + float(MAP_OFFSETS.get(id,0.0))
@@ -74,4 +74,7 @@ static func update(body: MeshInstance3D, id: String, day: float, light: Vector3)
     body.material_override.set_shader_parameter("local_sun",local_sun)
     body.material_override.set_shader_parameter("phase",fposmod(day * TAU,TAU))
     if id == "saturn":
-        body.get_node("Rings").material_override.set_shader_parameter("local_sun",local_sun)
+        var ice: ShaderMaterial = body.get_node("Rings").material_override
+        var solar_radius_km: float = Catalog.get_body("sun").physical.radius_km
+        ice.set_shader_parameter("local_sun",local_sun)
+        ice.set_shader_parameter("sun_radius_ratio",solar_radius_km / maxf(sun_distance_km,solar_radius_km))

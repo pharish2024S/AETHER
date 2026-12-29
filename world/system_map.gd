@@ -32,6 +32,7 @@ var rock := -1
 var fly: Button
 var scout: Button
 var source: Label
+var clock_note: Label
 var title: Label
 var info: Label
 var badge: Label
@@ -105,6 +106,7 @@ func setup(explorer) -> void:
         featured[name] = _button(x,599,164,36,name,inspect_name.bind(name))
     _label(34,668,"Wheel to zoom   /   Drag to pan",13,SOFT)
     _label(34,696,"Right drag to rotate",13,SOFT)
+    clock_note = _label(640,719,"",12,MINT)
     badge = _label(282,660,"",12,MINT)
     title = _label(282,684,"",23,INK)
     info = _label(640,664,"",15,SOFT)
@@ -143,14 +145,15 @@ func open() -> void:
     scout.disabled = belt.nearest<0
     scout_info.text = "No belt data" if scout.disabled else "Nearest in this sample\n%.4f AU from Mars" % belt.distance
     var id: String = app.selected_destination_id
-    if id not in IDS:
+    if id not in IDS and id not in ASTEROID_IDS:
         id = app.Catalog.get_body(id).get("parent_id","sun")
     chart.reset()
     chart.orient(0.0,0.0)
     show()
-    choose(id if id in IDS else "sun",false)
+    choose(id if id in IDS or id in ASTEROID_IDS else "sun",false)
     playing = true
     play.text = "Pause"
+    _update_time_label()
 
 func close() -> void:
     reset_time()
@@ -179,21 +182,39 @@ func choose(id:String,reveal:=true) -> void:
         return
     selected = id
     rock = -1
-    badge.text = "FLIGHT DESTINATION"
     title.text = id.capitalize()
-    var body: Dictionary = app.Catalog.get_body(id)
-    var radius: float = body.physical.radius_km
-    info.text = "Radius    %d km\nSun distance    %.3f AU" % [roundi(radius),world_points[id].length()]
+    _update_details()
     fly.text = "Fly to "+id.capitalize()
     fly.disabled = false
-    if preview_days>0.0:
-        badge.text = "TIME LAPSE    /    TWO-BODY ESTIMATE"
-    for key in buttons:
-        buttons[key].add_theme_color_override("font_color",MINT if key==id else INK)
+    _highlight(id.capitalize())
     if reveal:
         var px := clampf(205.0/maxf(world_points[id].length(),1.5),7.0,145.0)
         chart.frame(Vector2.ZERO,px)
     chart.queue_redraw()
+
+func _highlight(label: String) -> void:
+    for key in buttons:
+        buttons[key].add_theme_color_override("font_color",MINT if key==label.to_lower() else INK)
+    for key in featured:
+        featured[key].add_theme_color_override("font_color",MINT if key==label else INK)
+
+func _update_details() -> void:
+    if rock >= 0:
+        badge.text = "MAP ONLY    /    JPL SBDB"
+        info.text = "Period    %.1f days\nSun distance    %.3f AU" % [
+            belt.orbits[rock].orbital_period_seconds / 86400.0, belt.points[rock].length()]
+    else:
+        var radius: float = app.Catalog.get_body(selected).physical.radius_km
+        badge.text = "FLIGHT DESTINATION"
+        info.text = "Radius    %d km\nSun distance    %.3f AU" % [roundi(radius),world_points[selected].length()]
+    clock_note.text = "Flights use the original time" if preview_days > 0.0 and rock < 0 else ""
+
+func _update_time_label() -> void:
+    if preview_days == 0.0:
+        source.text = base_label
+        return
+    var state := "5 d/s" if playing else "Paused"
+    source.text = "Estimate    /    +%.2f days    /    %s" % [preview_days,state]
 
 func rock_xy(index:int) -> Vector2:
     var p: Vector3 = belt.points[index]
@@ -204,9 +225,7 @@ func select_rock(index:int) -> void:
         return
     rock = index
     chart.queue_redraw()
-    for key in buttons:
-        buttons[key].add_theme_color_override("font_color",INK)
-    badge.text = "JPL SBDB    /    ESTIMATED POSITION" if preview_days==0 else "TIME LAPSE    /    TWO-BODY ESTIMATE"
+    _highlight(belt.names[index].get_slice(" ",1))
     title.text = belt.names[index]
     var orbit: Dictionary = belt.orbits[index]
     trace.clear()
@@ -214,7 +233,7 @@ func select_rock(index:int) -> void:
     for step in 181:
         var p = Belt.Math.orbit_position(orbit,orbit.orbital_period_seconds*step/180.0)
         trace.append(Vector3(p.x/AU,p.y/AU,p.z/AU))
-    info.text = "Sun distance    %.3f AU\nPeriod    %.1f days" % [belt.points[index].length(),orbit.orbital_period_seconds/86400.0]
+    _update_details()
     fly.text = "Map only"
     fly.disabled = true
 
@@ -235,7 +254,8 @@ func _locate() -> void:
     select_rock(belt.nearest)
     var a := rock_xy(rock)
     var b: Vector2 = positions.mars
-    chart.frame((a+b)*0.5,clampf(350.0/maxf(a.distance_to(b),0.01),60.0,680.0))
+    # Fit both endpoints in the smaller dimension, even when tilted.
+    chart.frame((a+b)*0.5,clampf(350.0/maxf(a.distance_to(b),0.01),6.0,680.0))
 
 func launch() -> void:
     if not visible or rock>=0:
@@ -252,9 +272,7 @@ func toggle_tilt() -> void:
 
 func update_projection() -> void:
     positions.clear()
-    # Keep the established planet marker set stable; Ceres and Vesta are
-    # selected through the featured controls while their orbital paths remain
-    # visible in the chart.
+    # The chart projects flyable asteroids separately from the nine primary bodies.
     for id in IDS:
         positions[id] = chart.flatten(world_points[id])
     tilt_button.text = "Top    R" if chart.tilt!=0 or chart.yaw!=0 else "Tilt    R"
@@ -267,6 +285,7 @@ func toggle_play() -> void:
     play.text = "Pause" if playing else "Play   5 d/s"
     if playing and preview_days==0.0:
         advance_preview(0.01)
+    _update_time_label()
 
 func reset_time() -> void:
     playing = false
@@ -293,15 +312,11 @@ func advance_preview(days:float) -> void:
         world_points[id] = fits[id].at(preview_days)
     var displayed_mars: Vector3 = Vector3(world_points.mars.x*AU,world_points.mars.y*AU,world_points.mars.z*AU)
     belt.preview(preview_days,displayed_mars)
-    source.text = "Estimate    /    +%.2f days" % preview_days
+    _update_time_label()
     scout.disabled = belt.nearest<0
     scout_info.text = "Estimated nearest\n%.4f AU from Mars" % belt.distance if not scout.disabled else "No belt data"
     back.disabled = false
-    fly.disabled = rock>=0
-    fly.text = "Map only" if rock>=0 else "Fly to "+selected.capitalize()
-    var distance: float = belt.points[rock].length() if rock>=0 else world_points[selected].length()
-    badge.text = "TIME LAPSE    /    TWO-BODY ESTIMATE"
-    info.text = "Sun distance    %.3f AU\nPreview    +%.2f days" % [distance,preview_days]
+    _update_details()
     update_projection()
 
 func _process(delta:float) -> void:

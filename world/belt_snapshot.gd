@@ -12,7 +12,9 @@ var distance := INF
 var last_day := -INF
 var last_mars
 
-func _load_elements() -> void:
+func ensure_elements() -> void:
+    if not orbits.is_empty():
+        return
     var data = JSON.parse_string(FileAccess.get_file_as_string(FILE))
     if not data is Dictionary or data.get("fields",[]) != ["spkid","full_name","a","e","i","om","w","ma","epoch","n"]:
         return
@@ -35,8 +37,7 @@ func _load_elements() -> void:
             "reference_plane":"ecliptic"})
 
 func sample(julian_day: float, mars) -> void:
-    if orbits.is_empty():
-        _load_elements()
+    ensure_elements()
     var mars_vector := Vector3(mars.x,mars.y,mars.z)
     if julian_day == last_day and last_mars != null and mars_vector.distance_to(last_mars)<0.00001:
         return
@@ -77,21 +78,25 @@ var means := PackedFloat64Array()
 var rates := PackedFloat64Array()
 var ecc := PackedFloat64Array()
 
+static func orbit_axes(orbit: Dictionary) -> Basis:
+    var a: float = orbit.semi_major_axis_km/AU
+    var e: float = orbit.eccentricity
+    var node := deg_to_rad(float(orbit.longitude_ascending_node_deg))
+    var i := deg_to_rad(float(orbit.inclination_deg))
+    var w := deg_to_rad(float(orbit.argument_of_periapsis_deg))
+    var x := Vector3(cos(node),0,-sin(node))
+    var y := Vector3(-sin(node)*cos(i),sin(i),-cos(node)*cos(i))
+    return Basis(a*(cos(w)*x+sin(w)*y),a*sqrt(1.0-e*e)*(-sin(w)*x+cos(w)*y),x.cross(y))
+
 func prepare_preview() -> void:
     base_points = points.duplicate()
     if major.is_empty():
         for orbit in orbits:
-            var a: float = orbit.semi_major_axis_km/AU
-            var e: float = orbit.eccentricity
-            var node := deg_to_rad(float(orbit.longitude_ascending_node_deg))
-            var i := deg_to_rad(float(orbit.inclination_deg))
-            var w := deg_to_rad(float(orbit.argument_of_periapsis_deg))
-            var x := Vector3(cos(node),0,-sin(node))
-            var y := Vector3(-sin(node)*cos(i),sin(i),-cos(node)*cos(i))
-            major.append(a*(cos(w)*x+sin(w)*y))
-            minor.append(a*sqrt(1.0-e*e)*(-sin(w)*x+cos(w)*y))
+            var axes := orbit_axes(orbit)
+            major.append(axes.x)
+            minor.append(axes.y)
             rates.append(TAU*86400.0/float(orbit.orbital_period_seconds))
-            ecc.append(e)
+            ecc.append(orbit.eccentricity)
     means.resize(orbits.size())
     for i in orbits.size():
         means[i] = orbits[i].mean_anomaly_at_epoch_rad+(last_day-orbits[i].epoch)*rates[i]

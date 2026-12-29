@@ -60,13 +60,16 @@ static func setup(mesh: MeshInstance3D, id: String) -> void:
         var glow := MeshInstance3D.new()
         glow.name = "Atmosphere"
         var shell := SphereMesh.new()
-        shell.radius = 1.027
-        shell.height = 2.054
-        shell.radial_segments = 96
-        shell.rings = 48
+        var atmosphere_ratio := 1.018
+        shell.radius = mesh.mesh.radius * atmosphere_ratio
+        shell.height = 2.0 * shell.radius
+        shell.radial_segments = mesh.mesh.radial_segments
+        shell.rings = mesh.mesh.rings
         glow.mesh = shell
         var halo := ShaderMaterial.new()
         halo.shader = Glow
+        # At a ray tangent to the ground, sin(angle) = ground radius / shell radius.
+        halo.set_shader_parameter("limb_cos",sqrt(1.0 - 1.0 / (atmosphere_ratio * atmosphere_ratio)))
         glow.material_override = halo
         glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
         mesh.add_child(glow)
@@ -102,12 +105,15 @@ static func update(mesh: MeshInstance3D, id: String, day: float, sim) -> void:
         return
     var center = sim.position_of(id)
     if id in Planets.HAZE:
-        Planets.update(mesh,id,day,-center.to_vector3().normalized())
+        Planets.update(mesh,id,day,-center.to_vector3().normalized(),center.length())
         return
     var physical: Dictionary = Catalog.get_body(id).physical
     var radius: float = physical.radius_km
     var blockers: Array = []
     for other in BLOCKERS.get(id,[Catalog.get_body(id).parent_id]):
+        # Heliocentric bodies orbit the light source. It cannot cast a shadow.
+        if other == "sun":
+            continue
         var delta: Vector3 = sim.position_of(other).subtract(center).to_vector3()/radius
         var r: float = Catalog.get_body(other).physical.radius_km
         blockers.append(Vector4(delta.x,delta.y,delta.z,r/radius))

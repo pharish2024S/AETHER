@@ -5,3 +5,6 @@ __pycache__/
 .vscode/
 *.exe
 *.pck
+
+# Local ATLAS index
+/assets/nasa/atlas_library.dat

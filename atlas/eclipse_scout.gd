@@ -55,63 +55,10 @@ static func circle_coverage(occluder: float, disk: float, separation: float) -> 
 
 static func scan(satellites: Array[String], start_day: float, end_day: float,
         sampler: Callable, cadence_seconds: float = CADENCE_SECONDS) -> Array[Dictionary]:
-    var output: Array[Dictionary] = []
-    for moon_id in satellites:
-        output.append_array(_scan_moon(moon_id, start_day, end_day, sampler, cadence_seconds))
-    output.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-        var ac: float = float(a.coverage)
-        var bc: float = float(b.coverage)
-        if not is_equal_approx(ac, bc): return ac > bc
-        var ad: float = float(a.duration_seconds)
-        var bd: float = float(b.duration_seconds)
-        if not is_equal_approx(ad, bd): return ad > bd
-        return str(a.moon_id) < str(b.moon_id))
-    for i in output.size():
-        output[i]["reason"] = "maximum coverage" if i == 0 else ("longer window" if i == 1 else "deterministic tie-break")
-    return output.slice(0, mini(3, output.size()))
-
-static func _scan_moon(moon_id: String, start_day: float, end_day: float,
-        sampler: Callable, cadence_seconds: float) -> Array[Dictionary]:
-    var hits: Array[Dictionary] = []
-    if end_day <= start_day: return hits
-    var step := maxf(cadence_seconds / DAY_SECONDS, 1.0 / 86400.0)
-    var t := start_day
-    var previous := metric(moon_id, t, sampler)
-    while t < end_day:
-        var next_t: float = minf(t + step, end_day)
-        var current := metric(moon_id, next_t, sampler)
-        if bool(previous.hit) or bool(current.hit):
-            var left: float = t if bool(previous.hit) else _contact(moon_id, t, next_t, sampler, false)
-            var right: float = next_t if bool(current.hit) else _contact(moon_id, t, next_t, sampler, true)
-            if right >= left:
-                hits.append({"start":left, "end":right, "peak":t if bool(previous.hit) else next_t,
-                    "coverage":maxf(float(previous.coverage),float(current.coverage))})
-        previous = current
-        t = next_t
-    var windows: Array[Dictionary] = []
-    for hit in hits:
-        if not windows.is_empty() and float(hit.start) <= float(windows[-1].end) + step * 1.01:
-            var old: Dictionary = windows[-1]
-            old.end = maxf(float(old.end),float(hit.end))
-            if float(hit.coverage) > float(old.coverage):
-                old.peak = hit.peak
-                old.coverage = hit.coverage
-            windows[-1] = old
-        else:
-            windows.append(hit)
-    var output: Array[Dictionary] = []
-    var parent_id: String = str(Catalog.get_body(moon_id).get("parent_id", ""))
-    for window in windows:
-        var peak_metric := metric(moon_id,float(window.peak),sampler)
-        output.append({"moon_id":moon_id,"parent_id":parent_id,"peak_day":float(window.peak),
-            "start_day":float(window.start),"end_day":float(window.end),
-            "duration_seconds":(float(window.end)-float(window.start))*DAY_SECONDS,
-            "coverage":float(peak_metric.coverage),
-            "kind":"total" if float(peak_metric.coverage) >= 0.999999 else "partial",
-            "clipped_start":is_equal_approx(float(window.start),start_day),
-            "clipped_end":is_equal_approx(float(window.end),end_day),
-            "geometric_estimate":true})
-    return output
+    var job := Job.new(satellites,start_day,end_day,sampler,cadence_seconds)
+    while not job.step(256):
+        pass
+    return job.results()
 
 static func _contact(moon_id: String, left: float, right: float, sampler: Callable, seek_right: bool) -> float:
     var a := left
@@ -132,43 +79,86 @@ class Job:
     var index := 0
     var finished := false
     var cancelled := false
-    var samples: Dictionary = {}
+    var _moon := 0
+    var _time := 0.0
+    var _previous: Dictionary = {}
+    var _window: Dictionary = {}
+    var _events: Array[Dictionary] = []
 
     func _init(ids: Array[String], start: float, end: float, source: Callable,
             cadence: float = CADENCE_SECONDS) -> void:
-        satellites = ids; start_day = start; end_day = end; sampler = source; cadence_seconds = cadence
+        satellites = ids.duplicate()
+        start_day = start
+        end_day = end
+        sampler = source
+        cadence_seconds = maxf(cadence,1.0)
+        finished = end <= start or satellites.is_empty()
 
+    # Each step consumes at most sample_budget regular samples. Only a change
+    # of state needs a contact refinement. Do not replay the scan at completion.
     func step(sample_budget: int = 12) -> bool:
         if finished or cancelled: return true
-        var step_size := maxf(cadence_seconds / DAY_SECONDS, 1.0 / 86400.0)
         for _i in sample_budget:
-            if index >= satellites.size() * (ceili((end_day-start_day)/step_size)+1):
-                finished = true
-                return true
-            var moon_index: int = index / (ceili((end_day-start_day)/step_size)+1)
-            var sample_index: int = index % (ceili((end_day-start_day)/step_size)+1)
-            if moon_index >= satellites.size(): finished = true; return true
-            var day := minf(start_day + sample_index * step_size,end_day)
-            var id: String = satellites[moon_index]
-            if not samples.has(id): samples[id] = []
-            var rows: Array = samples[id]
-            rows.append({"day":day,"metric":AtlasEclipseScout.metric(id,day,sampler)})
-            samples[id] = rows
+            var id := satellites[_moon]
+            var t := start_day if _previous.is_empty() else minf(end_day,_time + cadence_seconds / DAY_SECONDS)
+            var sample := AtlasEclipseScout.metric(id,t,sampler)
             index += 1
+            if sample.hit:
+                if _window.is_empty():
+                    var left := t if _previous.is_empty() else AtlasEclipseScout._contact(id,_time,t,sampler,false)
+                    _window = {"moon_id":id,"parent_id":Catalog.get_body(id).parent_id,
+                        "start_day":left,"clipped_start":_previous.is_empty(),
+                        "peak_day":t,"coverage":sample.coverage,"geometric_estimate":true}
+                if float(sample.coverage) > float(_window.coverage):
+                    _window.peak_day = t
+                    _window.coverage = sample.coverage
+            elif not _window.is_empty():
+                _finish_window(AtlasEclipseScout._contact(id,_time,t,sampler,true),false)
+            _time = t
+            _previous = sample
+            if t >= end_day:
+                if not _window.is_empty():
+                    _finish_window(end_day,true)
+                _previous = {}
+                _moon += 1
+                if _moon == satellites.size():
+                    finished = true
+                    return true
         return false
 
+    func _finish_window(right: float, clipped: bool) -> void:
+        _window.end_day = right
+        _window.duration_seconds = right - float(_window.start_day)
+        _window.duration_seconds *= DAY_SECONDS
+        _window.clipped_end = clipped
+        _window.kind = "total" if float(_window.coverage) >= 0.999999 else "partial"
+        _events.append(_window)
+        _window = {}
+
+    func percent_complete() -> int:
+        if finished: return 100
+        var steps := ceili((end_day-start_day)*DAY_SECONDS/cadence_seconds)+1
+        return mini(99,roundi(100.0*index/maxi(satellites.size()*steps,1)))
+
+    func timeline() -> Array[Dictionary]:
+        if cancelled or not finished: return []
+        var ordered := _events.duplicate(true)
+        ordered.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return a.peak_day < b.peak_day)
+        return ordered
+
     func results() -> Array[Dictionary]:
-        if cancelled: return []
-        var all: Array[Dictionary] = []
-        for id in satellites:
-            all.append_array(AtlasEclipseScout._scan_moon(id,start_day,end_day,sampler,cadence_seconds))
-        all.sort_custom(func(a: Dictionary,b: Dictionary)->bool:
+        if cancelled or not finished: return []
+        _events.sort_custom(func(a: Dictionary,b: Dictionary)->bool:
             if not is_equal_approx(float(a.coverage),float(b.coverage)): return a.coverage > b.coverage
             if not is_equal_approx(float(a.duration_seconds),float(b.duration_seconds)): return a.duration_seconds > b.duration_seconds
-            return str(a.moon_id) < str(b.moon_id))
-        for i in all.size():
-            all[i]["reason"] = "maximum coverage" if i == 0 else ("longer window" if i == 1 else "deterministic tie-break")
-        return all.slice(0,mini(3,all.size()))
+            if a.moon_id != b.moon_id: return str(a.moon_id) < str(b.moon_id)
+            return a.peak_day < b.peak_day)
+        var top := _events.slice(0,mini(3,_events.size()))
+        for event in top:
+            event.reason = "coverage, then duration"
+        return top
 
     func cancel() -> void:
         cancelled = true
+        _events.clear()
+        _window.clear()

@@ -100,7 +100,7 @@ func run() -> void:
         viewer.close()
     app.toggle_observatory()
     viewer.open()
-    check(viewer.paths.size()==10 and viewer.source.text.contains("Sandbox"),"sandbox planet and asteroid paths")
+    check(viewer.paths.size()==14 and viewer.source.text.contains("Sandbox"),"sandbox planet and asteroid paths")
     for id in viewer.paths:
         check(viewer.paths[id][0].distance_to(viewer.world_points[id])<0.00001,id+" sandbox consistent")
     viewer.close()

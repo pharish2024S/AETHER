@@ -261,6 +261,9 @@ func handle_event(event: InputEvent) -> bool:
         look(event.relative)
         return true
     if event is InputEventMouseButton and event.pressed:
+        if event.button_index == MOUSE_BUTTON_RIGHT and mode == Mode.FREE:
+            Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+            return true
         if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
             adjust_speed(wheel_amount(event))
             return true

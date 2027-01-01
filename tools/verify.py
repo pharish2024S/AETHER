@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -49,6 +50,7 @@ def main():
         print(version)
         if not version.startswith("4.8."):
             raise SystemExit("Use Godot 4.8 for this checkout.")
+        print(execute([sys.executable, "tools/test_atlas_import.py"], env).strip())
         command = [exe, "--headless", "--path", str(ROOT)]
         execute(command + ["--import"], env)
         execute(command + ["--quit-after", "5"], env)

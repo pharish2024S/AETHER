@@ -135,7 +135,43 @@ const BASE := {
         "rendering": {"texture": "res://assets/nasa/vesta_pia17037.jpg", "radius_scale": 1.0,
             "shape_scale": [1.0, 1.0, 0.8035], "illustrated": false},
         "scientific": {"source": "NASA/JPL Horizons API and Dawn", "approximation": "offline sandbox uses the JPL osculating elements at 2020-01-01 TDB; dated mode uses the bundled Horizons vectors", "initial_conditions": "JPL Horizons 2026-12-27 UT"}
-    }
+    },
+    "pluto": {
+        "name": "Pluto",
+        "classification": "dwarf_planet",
+        "parent_id": "sun",
+        "physical": {"radius_km": 1188.3, "mass_kg": null, "rotational_period_seconds": 551854.8, "axial_tilt_deg": 0.0},
+        "orbit": {"semi_major_axis_km": 5922374659.9531, "eccentricity": 0.2518378778576892, "inclination_deg": 17.14771140999114, "longitude_ascending_node_deg": 110.2923840543057, "argument_of_periapsis_deg": 113.7090015158565, "mean_anomaly_at_epoch_rad": 0.6751572943404882, "orbital_period_seconds": 7860820303.628652, "reference_plane": "ecliptic"},
+        "rendering": {"texture": "res://assets/nasa/pluto.jpg", "radius_scale": 1.0, "shape_scale": [1.0, 1.0, 1.0], "illustrated": false},
+        "scientific": {"source": "NASA/JPL Horizons, JPL SBDB", "approximation": "Fixed sandbox ellipse, illustrative orientation and rotation", "initial_conditions": "Synthetic epoch in sandbox"},
+    },
+    "makemake": {
+        "name": "Makemake",
+        "classification": "dwarf_planet",
+        "parent_id": "sun",
+        "physical": {"radius_km": 715.0, "mass_kg": null, "rotational_period_seconds": 82175.76, "axial_tilt_deg": 0.0},
+        "orbit": {"semi_major_axis_km": 6817314568.4929, "eccentricity": 0.1588889953992523, "inclination_deg": 29.02785603743067, "longitude_ascending_node_deg": 79.2948338209406, "argument_of_periapsis_deg": 297.0922733397207, "mean_anomaly_at_epoch_rad": 2.965977558015793, "orbital_period_seconds": 9708319314.11119, "reference_plane": "ecliptic"},
+        "rendering": {"texture": "res://assets/nasa/makemake.jpg", "radius_scale": 1.0, "shape_scale": [1.0, 1.0, 1.0], "illustrated": true},
+        "scientific": {"source": "NASA/JPL Horizons, JPL SBDB", "approximation": "Fixed sandbox ellipse, illustrative orientation and rotation", "initial_conditions": "Synthetic epoch in sandbox"},
+    },
+    "haumea": {
+        "name": "Haumea",
+        "classification": "dwarf_planet",
+        "parent_id": "sun",
+        "physical": {"radius_km": 780.0, "mass_kg": null, "rotational_period_seconds": 14095.44, "axial_tilt_deg": 0.0},
+        "orbit": {"semi_major_axis_km": 6441727731.1058, "eccentricity": 0.1944430148898797, "inclination_deg": 28.20847393040364, "longitude_ascending_node_deg": 121.7860561329425, "argument_of_periapsis_deg": 240.6905472508661, "mean_anomaly_at_epoch_rad": 3.895756612060132, "orbital_period_seconds": 8917181338.20726, "reference_plane": "ecliptic"},
+        "rendering": {"texture": "res://assets/nasa/haumea.jpg", "radius_scale": 1.0, "shape_scale": [1.0, 0.48, 0.77], "illustrated": true},
+        "scientific": {"source": "NASA/JPL Horizons, JPL SBDB", "approximation": "Fixed sandbox ellipse, illustrative orientation and rotation", "initial_conditions": "Synthetic epoch in sandbox"},
+    },
+    "eris": {
+        "name": "Eris",
+        "classification": "dwarf_planet",
+        "parent_id": "sun",
+        "physical": {"radius_km": 1163.0, "mass_kg": null, "rotational_period_seconds": 93240.0, "axial_tilt_deg": 0.0},
+        "orbit": {"semi_major_axis_km": 10162773801.2758, "eccentricity": 0.4382385347971672, "inclination_deg": 43.9258279471791, "longitude_ascending_node_deg": 36.00477044417249, "argument_of_periapsis_deg": 150.7949235840312, "mean_anomaly_at_epoch_rad": 3.6961611496472027, "orbital_period_seconds": 17670239678.28152, "reference_plane": "ecliptic"},
+        "rendering": {"texture": "res://assets/nasa/eris.jpg", "radius_scale": 1.0, "shape_scale": [1.0, 1.0, 1.0], "illustrated": true},
+        "scientific": {"source": "NASA/JPL Horizons, JPL SBDB", "approximation": "Fixed sandbox ellipse, illustrative orientation and rotation", "initial_conditions": "Synthetic epoch in sandbox"},
+    },
 }
 
 static var BODIES: Dictionary = BASE.merged(Moons.FLIGHTS)

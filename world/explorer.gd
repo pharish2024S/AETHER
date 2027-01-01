@@ -49,6 +49,11 @@ var unified_meshes: Dictionary = {}
 var unified_rendering_active := false
 var _body_records: Array[Dictionary] = []
 var active_mesh_count := 0
+var atlas_console := preload("res://atlas/console.gd").new()
+var kuiper_sky := preload("res://world/belt_sky.gd").new()
+var kuiper_field := preload("res://world/belt_field.gd").new()
+var belt_sky := preload("res://world/belt_sky.gd").new()
+var belt_field := preload("res://world/belt_field.gd").new()
 var system_map := preload("res://world/system_map.gd").new()
 var directory := preload("res://world/moon_browser.gd").new()
 
@@ -92,11 +97,24 @@ func _ready() -> void:
     directory.setup(self)
     layer.add_child(system_map)
     system_map.setup(self)
+    add_child(belt_field)
+    belt_field.setup(ui,system_map.belt)
+    add_child(belt_sky)
+    belt_sky.setup(system_map.belt,belt_field.enabled_ids)
+    add_child(kuiper_field)
+    kuiper_field.setup(ui,system_map.kuiper,true)
+    add_child(kuiper_sky)
+    kuiper_sky.setup(system_map.kuiper,kuiper_field.enabled_ids,true)
+    layer.add_child(atlas_console)
+    atlas_console.setup(self)
     travel.configure(navigation, camera, _travel_target, _unified_navigation_bodies,
         _update_travel_render_frame)
     _create_unified_meshes()
     navigation_settings.detail_changed.connect(_set_detail)
-    _set_detail(navigation_settings.detail.button_pressed)
+    navigation_settings.enhanced_changed.connect(_set_enhanced)
+    navigation_settings.cinema_changed.connect(_set_cinema)
+    navigation_settings.start_graphics(_benchmark_mode())
+    _set_detail(navigation_settings.effective_detail())
     update_bodies()
     search()
 
@@ -118,7 +136,71 @@ func make_body(title: String, radius: float) -> MeshInstance3D:
     PlanetLight.setup(body,title.to_lower())
     return body
 
+var _enhanced := false
+var _smooth_meshes := {}
+var _original_meshes := {}
+
+func _smooth_body(body: MeshInstance3D, enable: bool) -> void:
+    if not body.mesh is SphereMesh: return
+    if not enable:
+        if _original_meshes.has(body):
+            body.mesh = _original_meshes[body]
+            _original_meshes.erase(body)
+        return
+    if _original_meshes.has(body): return
+    var original: SphereMesh = body.mesh
+    var shape := Vector2(original.radius,original.height)
+    if not _smooth_meshes.has(shape):
+        # Share geometry across all bodies of identical shape. Materials
+        # are already per-instance overrides, including Earth's halo.
+        var sphere := SphereMesh.new()
+        sphere.radius = original.radius
+        sphere.height = original.height
+        sphere.radial_segments = 192
+        sphere.rings = 96
+        _smooth_meshes[shape] = sphere
+    _original_meshes[body] = original
+    body.mesh = _smooth_meshes[shape]
+
+# Load the larger maps only on first use. Retain them through quality
+# changes so recovery never re-decodes the images mid-flight.
+var _weather := preload("res://world/weather.gd").new()
+var _cinema_maps := {}
+var _standard_maps := {}
+
+func _set_cinema(enabled: bool) -> void:
+    _weather.set_enabled(unified_meshes,enabled,day)
+    var earth: ShaderMaterial = unified_meshes.earth.material_override
+    if enabled and _cinema_maps.is_empty():
+        var paths := {"surface_map":"day","cloud_map":"clouds","night_map":"night"}
+        for key in paths:
+            _standard_maps[key] = earth.get_shader_parameter(key)
+            _cinema_maps[key] = load("res://assets/cinema/%s.jpg" % paths[key])
+    for key in _standard_maps:
+        earth.set_shader_parameter(key,_cinema_maps[key] if enabled else _standard_maps[key])
+    for body in unified_meshes.values():
+        body.material_override.set_shader_parameter("cinema",enabled)
+        for child in body.get_children():
+            if child is MeshInstance3D and child.name in [&"Atmosphere",&"Corona",&"Rings"]:
+                child.material_override.set_shader_parameter("cinema",enabled)
+
+func _set_enhanced(enabled: bool) -> void:
+    _enhanced = enabled
+    for body in unified_meshes.values():
+        if body.material_override.shader in [PlanetLight.Surface,PlanetLight.Planets.Surface]:
+            body.material_override.set_shader_parameter("enhanced",enabled)
+        if body.has_node("Rings"):
+            body.get_node("Rings").material_override.set_shader_parameter("enhanced",enabled)
+    if not enabled:
+        for body in _original_meshes.keys(): _smooth_body(body,false)
+    elif unified_rendering_active:
+        _update_unified_meshes()
+
 func _set_detail(enabled: bool) -> void:
+    belt_sky.set_detail(enabled)
+    belt_field.detailed = enabled
+    kuiper_sky.set_detail(enabled)
+    kuiper_field.detailed = enabled
     for body in unified_meshes.values() + [planet] + moons:
         PlanetLight.set_detail(body,enabled)
     if solar != null:
@@ -264,7 +346,11 @@ func home() -> void:
 
 func toggle_pause() -> void:
     if dated and day >= 1.0:
-        frame_observation("earth",0.0)
+        # Replay the available day in the same reference frame.
+        day = 0.0
+        paused = false
+        update_bodies()
+        return
     paused = not paused
     if not paused and not replay.is_empty() and day >= replay.end:
         replay = {}
@@ -322,7 +408,7 @@ func toggle_system() -> void:
         solar = SolarView.new()
         add_child(solar)
         solar.setup(self,layer)
-        _set_detail(navigation_settings.detail.button_pressed)
+        _set_detail(navigation_settings.effective_detail())
     sun.visible = not earth_mode
     ui.visible = not earth_mode
     solar.visible = earth_mode
@@ -342,14 +428,21 @@ func toggle_system() -> void:
         update_bodies()
         search()
 
+func _benchmark_mode() -> bool:
+    return false
+
 func _process(delta: float) -> void:
-    if directory.visible or system_map.visible:
+    navigation_settings.monitor(directory.visible or system_map.visible or atlas_console.visible or ui.solar_image.visible)
+    if navigation_hud.diagnostics_visible:
+        navigation_hud.graphics_text = navigation_settings.quality_text()
+    if directory.visible or system_map.visible or atlas_console.visible:
         return
     if earth_mode:
         solar.tick(delta)
         navigation_hud.refresh()
         return
-    var clock_advanced := not paused
+    var plan = atlas_console.pilot.control
+    var clock_advanced: bool = not paused and plan.search == null and not (plan.active and (navigation_settings.visible or ui.solar_image.visible))
     if clock_advanced:
         day += SPEEDS[rate] * delta
         if dated and day >= 1.0:
@@ -361,8 +454,9 @@ func _process(delta: float) -> void:
         update_bodies()
     if travel.is_traveling():
         travel.tick(delta)
+        # Even with time paused, X and F need current proximity at handoff.
+        navigation.update_bodies(_unified_navigation_bodies())
         if not travel.is_traveling():
-            navigation.update_bodies(_unified_navigation_bodies())
             navigation.select_context_speed()
     elif navigation.mode == NavigationController.Mode.FREE:
         var move := Vector3(
@@ -373,15 +467,23 @@ func _process(delta: float) -> void:
             navigation.tick(delta, move)
         if unified_rendering_active and (clock_advanced or navigation.last_displacement_km > 0.0):
             _update_unified_meshes()
+    if unified_rendering_active:
+        _refresh_belt()
     fly_speed = navigation.current_speed_km_s / System.RADIUS_KM
     ui.refresh()
-    navigation_hud.visible = ui.visible and not travel.is_traveling()
+    navigation_hud.visible = ui.visible and not travel.is_traveling() and not ui.solar_image.visible
     navigation_hud.refresh()
     travel_hud.refresh()
     travel_hud.visible = ui.visible and travel.is_traveling()
 
 func _unhandled_input(event: InputEvent) -> void:
-    if directory.visible or system_map.visible:
+    if directory.visible or system_map.visible or atlas_console.visible:
+        return
+    if dated and event is InputEventKey and event.pressed and not event.echo and atlas_console.pilot.control.active:
+        if event.keycode in [KEY_X,KEY_F,KEY_O,KEY_HOME,KEY_N,KEY_T,KEY_G,KEY_W,KEY_A,KEY_S,KEY_D,KEY_Q,KEY_E]:
+            atlas_console.pilot.control.stop(atlas_console.pilot)
+    if dated and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_SLASH:
+        atlas_console.open()
         return
     if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_B:
         system_map.open()
@@ -397,8 +499,13 @@ func _unhandled_input(event: InputEvent) -> void:
                 travel.handle_event(event)
         return
     if not earth_mode and event is InputEventKey and event.pressed and not event.echo:
+        if event.keycode in [KEY_X,KEY_F,KEY_O,KEY_T] and atlas_console.pilot.touring:
+            atlas_console.pilot.interrupt()
         if event.keycode == KEY_K and dated and not ui.solar_image.visible:
             ui.toggle_stars()
+            return
+        if event.keycode == KEY_L and not ui.solar_image.visible and can_orbit_arrival() and not travel.is_traveling():
+            _belt_view()
             return
         if event.keycode == KEY_V and dated and not ui.solar_image.visible:
             sunlit_view()
@@ -467,7 +574,11 @@ func _unhandled_input(event: InputEvent) -> void:
             KEY_BRACKETRIGHT: change_rate(1)
             KEY_1, KEY_2, KEY_3: jump(event.keycode - KEY_1)
             KEY_P: play_event()
-            KEY_ESCAPE: ui.visible = true; observe()
+            KEY_ESCAPE:
+                ui.visible = true
+                navigation_hud.visible = not travel.is_traveling()
+                if not dated:
+                    observe()
 
 func can_orbit_arrival() -> bool:
     if not unified_rendering_active or travel.progress < 1.0 or not watching:
@@ -478,6 +589,53 @@ func can_orbit_arrival() -> bool:
     var offset := camera.position - body.position
     return offset.normalized().dot(camera.basis.z) > 0.999999 and \
         offset.length() >= 1.099 * body.scale.x and offset.length() <= 30.001 * body.scale.x
+
+# Keep the planet framed but put the ecliptic just above its limb. Beyond
+# the main belt the observer has to look inward to see it at all.
+func _belt_view() -> void:
+    var body: MeshInstance3D = unified_meshes[travel.destination_id]
+    var center: Vector3 = simulation.position_of(travel.destination_id).to_vector3()
+    var radial := center.normalized() if center.length()>0.0 else Vector3.BACK
+    if center.length()<3.5*belt_sky.AU:
+        radial = -radial.rotated(Vector3.UP,1.15)
+    else:
+        var yaw := clampf(2.22*belt_sky.AU/center.length(),0.12,0.48)
+        radial = radial.rotated(Vector3.UP,yaw)
+    radial = (radial+Vector3.UP*0.20).normalized()
+    var range_radii := 13.0 if travel.destination_id=="saturn" else 7.0
+    camera.position = body.position + radial * body.scale.x * range_radii
+    camera.look_at(body.position,Vector3.UP)
+    navigation.sync_from_camera()
+    _update_unified_meshes()
+
+# Keep the distance and choose the shortest turn to the requested phase angle.
+func orbit_from_reference(reference: String, degrees: float) -> bool:
+    if not dated or not can_orbit_arrival() or travel.is_traveling(): return false
+    if not is_finite(degrees) or degrees < 0.0 or degrees > 180.0: return false
+    var subject := selected_destination_id
+    var body: MeshInstance3D = unified_meshes[subject]
+    var offset := camera.position - body.position
+    var radial := offset.normalized()
+    var axis := radial
+    if reference != "camera":
+        if reference == subject or (reference != "sun" and not ephemeris.series.has(reference)): return false
+        axis = simulation.position_of(reference).subtract(simulation.position_of(subject)).to_vector3().normalized()
+    if not axis.is_finite() or axis.is_zero_approx(): return false
+    var tangent := radial - axis * radial.dot(axis)
+    if tangent.length_squared() < 0.000001:
+        tangent = (Vector3.UP if absf(axis.y) < 0.99 else Vector3.RIGHT).cross(axis)
+    var angle := deg_to_rad(degrees)
+    var direction := (axis*cos(angle) + tangent.normalized()*sin(angle)).normalized()
+    var up := Vector3.UP if absf(direction.y) < 0.9999 else Vector3.RIGHT
+    var prior := camera.transform
+    camera.position = body.position + direction * offset.length()
+    camera.look_at(body.position,up)
+    if not camera.transform.is_finite() or not can_orbit_arrival():
+        camera.transform = prior
+        return false
+    navigation.sync_from_camera()
+    _update_unified_meshes()
+    return true
 
 func _orbit_around(body: MeshInstance3D, motion: Vector2) -> void:
     var offset := camera.position - body.position
@@ -508,6 +666,16 @@ func _adjust_arrival_view(event: InputEventMouse) -> bool:
     _update_unified_meshes()
     return true
 
+func _refresh_belt() -> void:
+    var jd := _flight_jd()
+    belt_field.refresh(navigation,simulation,jd)
+    belt_sky.refresh(navigation,jd,belt_field.strength,belt_field.reach)
+    kuiper_field.refresh(navigation,simulation,jd)
+    kuiper_sky.refresh(navigation,jd,kuiper_field.strength,kuiper_field.reach)
+
+func _flight_jd() -> float:
+    return 2440587.5 + simulation.observation_unix_seconds()/86400.0 if dated else 2461200.5 + day
+
 func travel_to_selected() -> void:
     if earth_mode or travel.is_traveling() or not Catalog.BODIES.has(selected_destination_id):
         return
@@ -516,6 +684,8 @@ func travel_to_selected() -> void:
     if not travel.begin(selected_destination_id):
         return
     watching = true
+    if not travel.belt_zone.times.is_empty():
+        belt_field.prepare(_flight_jd())
     navigation.set_target_body(Catalog.ids().find(selected_destination_id))
     unified_rendering_active = true
     _set_unified_mesh_visibility(true)
@@ -543,10 +713,16 @@ func _travel_target(body_id: String) -> Dictionary:
         "name": body.get("name", body_id),
         "position_km": simulation.position_of(body_id),
         "radius_km": float(physical.get("radius_km", 1.0))}
-    if body_id in PlanetLight.Planets.HAZE or body_id in Catalog.Moons.FLIGHTS:
+    if body_id in PlanetLight.Planets.HAZE or body_id in Catalog.Moons.FLIGHTS \
+            or body.get("classification") in ["dwarf_planet", "asteroid"]:
         var light: Vector3 = -result.position_km.to_vector3().normalized()
         result.arrival_axis = PlanetLight.Planets.arrival_axis(body_id,light)
-        result.framing_scale = 1.88 if body_id == "saturn" else 1.0
+    # Account for the perspective silhouette above the time bar. Only the
+    # arrival range changes. Leave manual zoom and the sandbox untouched.
+    if dated:
+        result.framing_scale = 1.08
+    if body_id == "saturn":
+        result.framing_scale = 1.88
     return result
 
 func _unified_navigation_bodies() -> Array[Dictionary]:
@@ -589,6 +765,11 @@ func _create_unified_meshes() -> void:
         unified_meshes[id] = body
 
 func _set_unified_mesh_visibility(enabled: bool) -> void:
+    if not enabled and belt_field.is_inside_tree():
+        belt_field.clear_view()
+        belt_sky.hide()
+        kuiper_field.clear_view()
+        kuiper_sky.hide()
     for body in unified_meshes.values():
         body.visible = enabled
     planet.visible = not enabled and not earth_mode
@@ -613,7 +794,13 @@ func _update_unified_meshes() -> void:
         if mesh.visible != show_body:
             mesh.visible = show_body
         if show_body:
+            if _enhanced:
+                var nearby := radius * focal_px >= 60.0 * distance
+                _smooth_body(mesh,nearby)
+                if id == "earth": _smooth_body(mesh.get_node("Atmosphere"),nearby)
             active_mesh_count += 1
+            if id == "sun" and mesh.has_node("Plasma"):
+                mesh.get_node("Plasma").visible = _weather.enabled and radius * focal_px >= 36.0 * distance
             PlanetLight.update(mesh,id,day,simulation)
             var body: Dictionary = Catalog.get_body(id)
             var shape_values: Array = body.get("rendering", {}).get("shape_scale", [1.0, 1.0, 1.0])
@@ -646,6 +833,8 @@ func toggle_observatory() -> void:
     if earth_mode or ephemeris.series.is_empty():
         return
     ui.solar_image.visible = false
+    atlas_console.clear_context()
+    _clear_eclipse_return()
     if dated:
         dated = false
         day = previous_state.day
@@ -680,24 +869,59 @@ func view_shadow() -> void:
         frame_observation("jupiter",ephemeris.best.day)
         paused = true
 
+func _clear_eclipse_return() -> void:
+    eclipse_return_state = {}
+    directory.has_eclipse_return = false
+    directory.return_button.hide()
+
 func frame_eclipse(id: String, epoch_day: float) -> void:
-    if not dated or not Catalog.BODIES.has(id):
+    if not dated or travel.is_traveling() or not Catalog.BODIES.has(id):
         return
-    eclipse_return_state = {"day":day,"destination":selected_destination_id,"paused":paused}
+    # Keep the local camera and the double-precision frame together. A new
+    # approach to the same body would lose the user's orbit angle and zoom.
+    eclipse_return_state = capture_view()
+    directory.has_eclipse_return = true
     frame_observation(id,epoch_day)
     paused = true
 
+func capture_view() -> Dictionary:
+    return {
+        "day":day, "destination":selected_destination_id, "paused":paused, "rate":rate,
+        "pose":camera.transform, "origin":navigation.render_origin_km,
+        "scale":navigation.render_scale_km, "eye":navigation.position_km,
+        "free":not watching, "anchored":travel.progress >= 1.0,
+        "captured":Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or
+            (atlas_console.visible and atlas_console.mouse_mode == Input.MOUSE_MODE_CAPTURED)}
+
 func return_from_eclipse() -> void:
-    if eclipse_return_state.is_empty():
+    if not dated or eclipse_return_state.is_empty():
         return
-    var old_day: float = float(eclipse_return_state.get("day",day))
-    var old_destination: String = str(eclipse_return_state.get("destination","earth"))
-    var old_paused: bool = bool(eclipse_return_state.get("paused",true))
-    eclipse_return_state = {}
-    frame_observation(old_destination,old_day)
-    paused = old_paused
+    var saved := eclipse_return_state
+    _clear_eclipse_return()
+    restore_view(saved)
+
+func restore_view(saved: Dictionary) -> void:
+    frame_observation(saved.destination,saved.day)
+    paused = saved.paused
+    rate = saved.rate
+    if not saved.anchored:
+        travel.cancel()
+    navigation.set_render_frame(saved.origin,saved.scale)
+    navigation.position_km = saved.eye
+    camera.transform = saved.pose
+    navigation.update_bodies(_unified_navigation_bodies())
+    navigation.select_context_speed()
+    if saved.free:
+        enter_flight()
+        if not saved.captured:
+            Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+    navigation.stop()
+    _update_unified_meshes()
+    ui.refresh()
 
 func frame_observation(id: String, epoch_day: float) -> void:
+    belt_field.clear_view()
+    kuiper_field.clear_view()
     # A discrete epoch change needs a new local frame. Normal destination
     # buttons still use continuous camera travel within that epoch.
     travel.cancel()
@@ -726,3 +950,4 @@ func frame_observation(id: String, epoch_day: float) -> void:
     navigation.update_bodies(_unified_navigation_bodies())
     navigation.select_context_speed()
     update_bodies()
+    _refresh_belt()

@@ -29,12 +29,15 @@ static func summarize(samples: Array[float]) -> Dictionary:
     return {"frames":samples.size(), "fps":1000.0*samples.size()/maxf(sum,0.001),
         "p95_ms":ordered[ceili(ordered.size()*0.95)-1],"over_50_ms":slow}
 
+func _benchmark_mode() -> bool:
+    return true
+
 func _ready() -> void:
     super._ready()
     if not dated:
         get_tree().quit(1)
         return
-    get_window().title = "AETHER 1.7   /   Flight benchmark"
+    get_window().title = "AETHER 2.3-preview   /   Flight benchmark"
     layer.add_child(overlay)
     overlay.size = Vector2(1200,750)
     overlay.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -136,7 +139,7 @@ func _finish() -> void:
     if headless:
         print("Headless benchmark route complete. No graphics results recorded.")
         return
-    var report := {"version":"1.7","date":ephemeris.date,"renderer":RenderingServer.get_current_rendering_method(),
+    var report := {"version":"2.3-preview","date":ephemeris.date,"renderer":RenderingServer.get_current_rendering_method(),
         "gpu":RenderingServer.get_video_adapter_name(),"fps_cap":Engine.max_fps,"viewport":str(get_viewport().get_visible_rect().size),
         "runs":runs}
     var data := JSON.stringify(report,"  ")

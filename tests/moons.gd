@@ -50,7 +50,14 @@ func visit(app, id: String) -> void:
     app._process(0.05)
     check(camera.transform.is_equal_approx(held) and app.navigation.current_speed_km_s==0.0,id+" F preserves framing")
     app.exit_flight()
-    var distance: float = app.simulation.position_of(id).subtract(app.simulation.position_of(data.parent_id)).length()
+    var origin: PrecisionCoordinates.Coordinate = app.simulation.position_of(data.parent_id)
+    if app.dated and data.parent_id=="pluto" and id!="charon":
+        # The four small moons orbit the Pluto–Charon barycenter.
+        # GM values (km³/s²) from the two Horizons target headers.
+        var offset: PrecisionCoordinates.Coordinate = app.simulation.position_of("charon").subtract(origin)
+        var fraction := 106.10/(869.326+106.10)
+        origin = origin.add(PrecisionCoordinates.Coordinate.new(offset.x*fraction,offset.y*fraction,offset.z*fraction))
+    var distance: float = app.simulation.position_of(id).subtract(origin).length()
     var orbit: Dictionary = data.orbit
     check(absf(distance/orbit.semi_major_axis_km - 1.0) < orbit.eccentricity+0.03,id+" parent distance")
 
@@ -73,7 +80,7 @@ func run() -> void:
         unique[row[1]] = true
     check(unique.size()==461,"unique moon entries")
     d.flights.button_pressed = true
-    check(d.results.item_count==26,"only flown bodies")
+    check(d.results.item_count==31,"only flown bodies")
     d.system.select(4)
     d.refresh()
     check(d.results.item_count==9,"Saturn destinations")

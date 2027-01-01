@@ -31,7 +31,7 @@ func _set_pivot() -> void:
     if focus.length_squared()<0.000001:
         pivot = Vector3.ZERO
         return
-    var selected: Vector3 = map.belt.points[map.rock] if map.rock>=0 else map.world_points[map.selected]
+    var selected: Vector3 = map.sample_set.points[map.rock] if map.rock>=0 else map.world_points[map.selected]
     var normal := right.cross(down)
     if flatten(selected).distance_to(focus)*pixels<60.0:
         pivot += normal*selected.dot(normal)
@@ -78,7 +78,7 @@ func zoom_at(point:Vector2,factor:float) -> void:
     anchored = true
     anchor = point-size/2.0
     anchor_world = unproject(point)
-    requested = clampf(requested*factor,6.0,1600.0)
+    requested = clampf(requested*factor,1.8,1600.0)
     target = anchor_world-anchor/requested
 
 func frame(center:Vector2,scale_px:float) -> void:
@@ -101,7 +101,7 @@ func _process(delta:float) -> void:
 func pick(pos:Vector2) -> int:
     var best := 10.0
     var index := -1
-    for i in map.belt.points.size():
+    for i in map.sample_set.points.size():
         var distance := pos.distance_to(project(map.rock_xy(i)))
         if distance<best:
             index = i
@@ -111,17 +111,23 @@ func pick(pos:Vector2) -> int:
 func _click(point:Vector2) -> void:
     var best := 13.0
     var id := ""
-    for key in map.IDS:
+    for key in map.IDS + map.ASTEROID_IDS + map.OUTER_IDS:
         if not marker_visible(key):
             continue
-        var d := point.distance_to(project(map.positions[key]))
+        var d := point.distance_to(_pos(key))
         if d<best:
             id = key
             best = d
     if not id.is_empty():
-        map.choose(id)
+        # A direct click should never throw away the user's zoom or pan.
+        map.choose(id,false)
     else:
-        map.select_rock(pick(point))
+        var index := pick(point)
+        for name in map.ASTEROID_IDS:
+            if index >= 0 and index == map.sample_set.feature_index.get(name.capitalize(),-1):
+                map.choose(name,false)
+                return
+        map.select_rock(index)
 
 func _gui_input(event:InputEvent) -> void:
     if event is InputEventMouseButton:
@@ -154,16 +160,18 @@ func _text(point:Vector2,caption:String,ink:Color,px:=13) -> void:
     draw_string(font,point,caption,HORIZONTAL_ALIGNMENT_LEFT,-1,px,ink)
 
 func active_inner(id:String) -> bool:
-    return (map.rock<0 and map.selected==id) or (map.rock==map.belt.nearest and id=="mars")
+    return (map.rock<0 and map.selected==id) or (map.rock==map.sample_set.nearest and id==map.reference_id)
 
 func marker_visible(id:String) -> bool:
+    if id in map.ASTEROID_IDS and pixels < 40.0 and not _active(id):
+        return false
     if pixels<21.0 and map.world_points[id].length()<2.0 and id!="sun" and not active_inner(id):
         return false
-    return Rect2(Vector2(0,30),size-Vector2(0,30)).has_point(project(map.positions[id]))
+    return Rect2(Vector2(0,30),size-Vector2(0,30)).has_point(_pos(id))
 
 func _markers() -> Array:
     var ids: Array = []
-    for id in map.IDS:
+    for id in map.IDS + map.ASTEROID_IDS + map.OUTER_IDS:
         if marker_visible(id):
             ids.append(id)
     if map.rock<0 and map.selected in ids:
@@ -174,10 +182,12 @@ func _markers() -> Array:
     return ids
 
 func _pos(id:String) -> Vector2:
-    return project(map.rock_xy(map.rock) if id=="rock" else map.positions[id])
+    if id == "rock":
+        return project(map.rock_xy(map.rock))
+    return project(flatten(map.world_points[id]))
 
 func _name(id:String) -> String:
-    return map.belt.names[map.rock] if id=="rock" else id.capitalize()
+    return map.sample_set.names[map.rock] if id=="rock" else id.capitalize()
 
 func _active(id:String) -> bool:
     return id=="rock" or (map.rock<0 and map.selected==id)
@@ -222,33 +232,48 @@ func _draw() -> void:
     var gold := Color("ffc284")
     for id in map.paths:
         var active := _active(id)
+        if id in map.OUTER_IDS and not active and not map.outer:
+            continue
         _path(map.paths[id],Color("448e92") if active else Color("25425b"),1.5 if active else 1.0)
     if map.rock>=0 and not map.trace.is_empty():
         _path(map.trace,Color("c49462"),1.4)
     # Three batches give depth cues without thousands of individual nodes.
     var dots := [PackedVector2Array(),PackedVector2Array(),PackedVector2Array()]
     var normal := right.cross(down)
-    var rocks: PackedVector3Array = map.belt.points
+    var rocks: PackedVector3Array = map.sample_set.points
+    # Avoid a second dot for each featured body when its Horizons marker is drawn.
+    var replaced: Array[int] = []
+    for id in map.ASTEROID_IDS:
+        if marker_visible(id):
+            replaced.append(map.sample_set.feature_index.get(id.capitalize(),-1))
     for i in rocks.size():
+        if i in replaced:
+            continue
         var p := rocks[i]
         var pixel := project(flatten(p))
         if bounds.has_point(pixel):
-            var depth := p.dot(normal)
+            var depth := p.dot(normal)/(15.0 if map.outer else 1.0)
             var band := 0 if depth>0.26 else (2 if depth< -0.26 else 1)
             dots[band].append(pixel)
             dots[band].append(pixel+Vector2(0.85,0.45))
     var colors := [Color("95817288"),Color("dbb895a0"),Color("ffdaaade")]
+    if map.outer:
+        colors = [Color("6982af7d"),Color("88c7e3ad"),Color("b8ecffdb")]
     for band in 3:
         if not dots[band].is_empty():
             draw_multiline(dots[band],colors[band],(1.0 if pixels<100 else 1.7)+band*0.35)
-    if map.rock>=0 and map.rock==map.belt.nearest and map.preview_days==0:
-        draw_dashed_line(project(map.positions.mars),_pos("rock"),Color("d3ab7f"),1.2,5.0)
+    if map.rock>=0 and map.rock==map.sample_set.nearest:
+        draw_dashed_line(project(map.positions[map.reference_id]),_pos("rock"),Color("d3ab7f"),1.2,5.0)
     var labels := layout_labels()
     var ids := _markers()
     ids.reverse()
     for id in ids:
         var point := _pos(id)
-        var tint: Color = gold if id=="rock" else Color(map.COLORS[map.IDS.find(id)])
+        var tint: Color = gold
+        if id in map.OUTER_IDS or (id=="rock" and map.outer):
+            tint = Color("a2e6ff")
+        elif id in map.IDS:
+            tint = Color(map.COLORS[map.IDS.find(id)])
         var r := 7.0 if id=="sun" else 4.5
         if id=="sun":
             for layer in 12:
@@ -264,7 +289,8 @@ func _draw() -> void:
     draw_rect(Rect2(0,0,size.x,30),Color("060d19fa"))
     var mode := "TOP VIEW" if tilt==0.0 else "TILT   %d°" % roundi(rad_to_deg(tilt))
     _text(Vector2(16,20),mode+"    /    Estimated orbits    /    Markers enlarged",Color("9db7cd"),12)
-    _text(Vector2(672,20),"%d main-belt objects" % rocks.size(),gold,13)
+    var caption := "%d Kuiper Belt objects" if map.outer else "%d main-belt objects"
+    _text(Vector2(672,20),caption % rocks.size(),Color("a2e6ff") if map.outer else gold,13)
     var au := 10.0 if pixels<15 else (1.0 if pixels<150 else 0.1)
     var edge := Vector2(18,size.y-18)
     draw_line(edge,edge+Vector2(pixels*au,0),mint,2.0)

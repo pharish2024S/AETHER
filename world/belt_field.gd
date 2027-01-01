@@ -10,15 +10,17 @@ var catalog: Snapshot
 var badge := Label.new()
 var indices := PackedInt32Array()
 var upload := PackedFloat32Array()
+var outer := false
 var detailed := true
 var strength := 0.0
 var reach: float:
-    get: return REACH if detailed else 0.78
+    get: return (16.0 if detailed else 12.0) if outer else (REACH if detailed else 0.78)
 var coarse := PackedVector3Array()
 var coarse_day := -INF
 var enabled_ids := PackedInt32Array()
 
-func setup(ui: Control, source: Snapshot) -> void:
+func setup(ui: Control, source: Snapshot, icy:=false) -> void:
+    outer = icy
     catalog = source
     catalog.ensure_elements()
     for i in catalog.orbits.size():
@@ -32,6 +34,7 @@ func setup(ui: Control, source: Snapshot) -> void:
     var material := ShaderMaterial.new()
     material.shader = preload("res://world/belt_rock.gdshader")
     material.set_shader_parameter("stone",preload("res://assets/moons/himalia.jpg"))
+    material.set_shader_parameter("icy",outer)
     stone.material = material
     multimesh = MultiMesh.new()
     multimesh.transform_format = MultiMesh.TRANSFORM_3D
@@ -49,6 +52,9 @@ func setup(ui: Control, source: Snapshot) -> void:
     badge.add_theme_constant_override("outline_size",4)
     badge.add_theme_font_size_override("font_size",13)
     badge.text = "MAIN BELT    /    JPL SBDB estimates    /    Sizes enlarged"
+    if outer:
+        badge.text = "KUIPER BELT    /    JPL SBDB estimates    /    Sizes enlarged"
+        badge.add_theme_color_override("font_color",Color("a1e8ff"))
     ui.add_child(badge)
     clear_view()
 
@@ -74,10 +80,10 @@ func prepare(jd: float) -> void:
 
 func refresh(nav: AetherNavigationController, sim: CelestialSimulation, jd: float) -> void:
     var eye := nav.position_km
-    strength = Zone.weight(eye)
+    strength = Zone.outer_weight(eye) if outer else Zone.weight(eye)
     if strength > 0.0:
-        # Keep the real Ceres and Vesta unobstructed on arrival.
-        for id in ["ceres","vesta"]:
+        # Keep the target unobstructed on arrival, including Pluto's moons.
+        for id in (["pluto","haumea","eris","makemake"] if outer else ["ceres","vesta"]):
             var separation: float = eye.subtract(sim.position_of(id)).length()/AU
             strength *= smoothstep(0.005,0.045,separation)
     if strength < 0.001:
@@ -110,7 +116,7 @@ func refresh(nav: AetherNavigationController, sim: CelestialSimulation, jd: floa
         # Exaggerate silhouettes instead of compressing the orbital positions.
         # Bound angular size even if the pilot passes through a marker.
         var seed := fposmod((i+1)*0.61803398875,1.0)
-        var radius := minf(0.00175+0.009*seed*seed*seed,0.088*distance)
+        var radius := minf((0.00175+0.009*seed*seed*seed)*(14.0 if outer else 1.0),0.088*distance)
         radius *= strength * (1.0-smoothstep(reach*0.58,reach,distance)) * smoothstep(0.002,0.02,distance)
         if radius < 0.00045*distance: continue
         var slot := indices.size()

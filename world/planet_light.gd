@@ -34,6 +34,7 @@ static func setup(mesh: MeshInstance3D, id: String) -> void:
         mesh.add_child(corona)
         return
     mat.shader = Surface
+    mat.set_shader_parameter("pluto",id == "pluto")
     mat.set_shader_parameter("kind",KINDS.get(id,0))
     if id in Catalog.Moons.FLIGHTS:
         mat.set_shader_parameter("kind",8 if id == "titan" else 7)
@@ -99,7 +100,11 @@ static func illuminate(mesh: MeshInstance3D, id: String, day: float, to_sun: Vec
         mesh.get_node("Atmosphere").material_override.set_shader_parameter("sun_dir",light_direction)
 
 static func update(mesh: MeshInstance3D, id: String, day: float, sim) -> void:
+    if id in ["sun","jupiter","saturn","venus","uranus","neptune"]:
+        mesh.material_override.set_shader_parameter("weather_time",day*1000.0)
     if id == "sun":
+        if mesh.has_node("Plasma"):
+            mesh.get_node("Plasma").material_override.set_shader_parameter("weather_time",day*1000.0)
         animate(mesh,day)
         mesh.rotation.y = fposmod(day * TAU / 25.0,TAU)
         return

@@ -1,4 +1,4 @@
-# System map • 1.8-preview
+# System map • 2.3-preview
 
 Open the main explorer and press **B**. Esc or B closes the chart without changing the selected destination or clock. Opening it brakes free flight and holds the simulation. The separate Earth lesson, an active flight, solar image, settings and Moon Directory take priority. Closing the map stops its preview. The 3D explorer uses its own flight clock.
 
@@ -9,6 +9,16 @@ Open the main explorer and press **B**. Esc or B closes the chart without changi
 
 5. Use **R** to switch between a 58° tilt and the original top view. Hold the right mouse button and drag horizontally to spin, vertically to tilt up to 84°. Left-drag pans. The camera uses orthographic projection. Depth changes the brightness of the dots, so brightness does not represent measured magnitudes.
 6. The map starts playing at five simulated days per second when opened. Tap **Space** to pause or resume. **Reset** returns to the original instant. ATLAS continuously re-ranks its sample against the displayed three-dimensional Mars and asteroid positions. Closing the map stops its animation and discards the preview. The main exploration clock never advances during playback, and supported flights remain available while the estimate is running.
+
+## Beyond Neptune
+
+Press **B → Outer** to switch to a blue Kuiper Belt sample. The lower buttons now select Pluto, Haumea, Makemake and Eris. **Locate nearest** uses Neptune and the displayed three-dimensional positions. Select a blue dot to inspect its orbit. Only the four named dwarf planets are flyable in this layer. From Pluto, choose **Moons of Pluto** for five additional flights. **Planets**, **Inner** and **Main belt** restore the main-belt sample.
+
+The offline file `assets/nasa/kuiper.json` contains 2,476 rows. AETHER took the [first 3,000 JPL SBDB TNO records by SPK ID](https://ssd-api.jpl.nasa.gov/sbdb_query.api?fields=spkid,full_name,a,e,i,om,w,ma,epoch,n&sb-class=TNO&sort=spkid&limit=3000&full-prec=true), kept complete rows with semimajor axes from 30 through 55 AU and removed the four dedicated flight targets. The sample is incomplete and includes eccentric orbits that cross the display boundaries. ATLAS ranks only the sampled points.
+
+The flight renderer draws both belts. Up to 10,000 faint decorative grains (3,500 at reduced detail) fill out the blue band. The nearby layer fades in from 29.9 to 32 AU and out from 51 to 56 AU. It draws up to 192 enlarged, noncolliding illustrations at estimated catalog positions. They fade near the destination. The apparent brightness, size, density and travel times are visual choices. The two belts share the same three-second extra travel budget.
+
+All nine new flight destinations use 25 hourly Horizons samples for the bundled UT day. Sandbox orbits use fixed ellipses. Shapes, spin and prime meridians are approximate. The [New Horizons Pluto mosaic](https://science.nasa.gov/photojournal/pluto-color-map/) (PIA11707, NASA/JHUAPL/SwRI) is resized and shaded with neutral fill over the unmapped southern cap. The other dwarfs use artwork from NASA’s [Haumea](https://science.nasa.gov/resource/haumea-3d-model/), [Makemake](https://science.nasa.gov/resource/makemake-3d-model/) and [Eris](https://science.nasa.gov/resource/eris-3d-model/) models. AETHER converts the Makemake cubemap to equirectangular coordinates. See [moon credits](moons.md) for the Pluto system.
 
 ## Seeing the belt from orbit
 
@@ -37,7 +47,3 @@ Ceres and Vesta use 25 hourly, heliocentric, geometric state vectors from the bu
 Surface textures are documented Dawn products: the [NASA/JPL Ceres Mercator map](https://science.nasa.gov/resource/colorized-map-of-ceres-mercator-projection/) (PIA20354) and [NASA/JPL Vesta topography map](https://science.nasa.gov/photojournal/vesta-topography-map/) (PIA17037). Vesta’s texture is a color-coded topography product rather than a natural-color photograph. Both are bundled for offline use and are not presented as live observations.
 
 AETHER advances the mean anomaly using the tabulated mean motion and elapsed days from the osculating epoch, solves Kepler's equation, then rotates into the ecliptic frame. This approximation ignores perturbations and the small TDB–UT difference. The sandbox takes JD 2461200.5 as the initial asteroid epoch. Treat sandbox alignments as synthetic. ATLAS ranks the current snapshot and makes no prediction of a future close approach or collision risk.
-
-## Next local Codex mission
-
-> Read AGENTS.md and docs/map.md. Extend the preview with a 3D Ceres flight. Check the existing catalog, data validation, camera and materials before editing. Use a verified Horizons series for the same bundled day and a documented surface source. Preserve the map-only fallback when data is unavailable. Keep full-precision positions through arrival. Test the actual map button, centered arrival, free flight, X, and a return trip. Run python tools/verify.py, review the diff and leave the changes local. Report visual checks still needed on the laptop.

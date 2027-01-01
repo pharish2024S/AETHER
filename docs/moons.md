@@ -1,4 +1,4 @@
-# AETHER 1.6 moon data
+# AETHER moon data
 
 The search directory combines the [NASA/JPL satellite discovery table](https://ssd.jpl.nasa.gov/sats/discovery.html) with Earth's Moon. Each row in assets/nasa/moons.json stores parent, display name, provisional designation and discovery year. This frozen snapshot covers the planets and Pluto. It does not cover all binary asteroids or track later discoveries automatically.
 
@@ -10,13 +10,19 @@ The search directory combines the [NASA/JPL satellite discovery table](https://s
 | Saturn | 293 | Mimas, Enceladus, Tethys, Dione, Rhea, Titan, Hyperion, Iapetus, Phoebe |
 | Uranus | 29 | Ariel, Umbriel, Titania, Oberon, Miranda |
 | Neptune | 16 | Triton, Nereid, Proteus |
-| Pluto | 5 | Catalog only |
+| Pluto | 5 | Charon, Styx, Nix, Kerberos, Hydra |
 
 ## Positions and sizes
 
-In the observatory, 34 geometric heliocentric position and velocity series cover 27 December 2026 UT through midnight. The Sun is the origin. See the exact [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/) query for each target in assets/nasa/horizons.json under sources. Cubic Hermite interpolation between hourly records is approximate, particularly for Phobos. The date is fixed until someone runs tools/download_horizons.py. The separate SDO image viewer does not refresh these orbits.
+In the observatory, 45 geometric heliocentric position and velocity series cover 27 December 2026 UT through midnight. The Sun is the origin. See the exact [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/) query for each target in assets/nasa/horizons.json under sources. Cubic Hermite interpolation between hourly records is approximate, particularly for Phobos. The date is fixed until someone runs tools/download_horizons.py. The separate SDO image viewer does not refresh these orbits.
 
-For sandbox flights, world/moon_data.gd uses [mean elements](https://ssd.jpl.nasa.gov/sats/elem/) and [satellite physical parameters](https://ssd.jpl.nasa.gov/sats/phys_par/) from JPL. The new entries store the parent, mean radius, eccentricity, angles, orbital period and reference plane. Mass is estimated from GM using G = 6.67430 × 10⁻²⁰ km³ kg⁻¹ s⁻², or left unknown for Nereid. The simulation uses a synthetic start and fixed two-body ellipses. It rotates Laplace or equatorial planes through their pole directions, then maps ecliptic axes into the engine. The first 14 bodies retain the earlier sandbox model. The new satellites use an illustrative spin equal in period to their orbit, including irregular moons. Surface orientation, rotation and parent shadows are visual approximations. ATLAS still searches Jupiter's four Galilean satellites in the observatory.
+For sandbox flights, world/moon_data.gd uses [mean elements](https://ssd.jpl.nasa.gov/sats/elem/) and [satellite physical parameters](https://ssd.jpl.nasa.gov/sats/phys_par/) from JPL. The new entries store the parent, mean radius, eccentricity, angles, orbital period and reference plane. Mass is estimated from GM using G = 6.67430 × 10⁻²⁰ km³ kg⁻¹ s⁻², or left unknown for Nereid and the Pluto system. The simulation uses a synthetic start and fixed two-body ellipses. It rotates Laplace or equatorial planes through their pole directions, then maps ecliptic axes into the engine. The first 14 bodies retain the earlier sandbox model. The new satellites use an illustrative spin equal in period to their orbit, including irregular moons. Surface orientation, rotation and parent shadows are visual approximations. ATLAS still searches Jupiter's four Galilean satellites in the observatory.
+
+## Pluto system
+
+The bundled Pluto system positions come from PLU060 via the Horizons queries in the cache. The sandbox uses rounded size and period information from the target headers. It simplifies the small moons to Pluto-centered ellipses with illustrative phases and inclinations. In dated mode the four small moons move around the Pluto–Charon barycenter. The distance HUD measures from the selected body.
+
+Charon uses [NASA 3D model artwork](https://science.nasa.gov/resource/charon-3d-model/). Styx, Nix, Kerberos and Hydra reuse AETHER’s Nereid, Proteus, Phoebe and Himalia textures respectively as stand-ins. Their silhouettes are illustrative.
 
 ## Artwork
 

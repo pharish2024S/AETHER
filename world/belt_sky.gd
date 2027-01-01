@@ -5,9 +5,11 @@ const Snapshot = preload("res://world/belt_snapshot.gd")
 const AU := Snapshot.AU
 const EPOCH := 2461200.5
 const GRAINS := 28000
+var outer := false
 var catalog_count := 0
 
-func setup(catalog: Snapshot, ids: PackedInt32Array) -> void:
+func setup(catalog: Snapshot, ids: PackedInt32Array, icy:=false) -> void:
+    outer = icy
     catalog_count = ids.size()
     multimesh = MultiMesh.new()
     multimesh.transform_format = MultiMesh.TRANSFORM_3D
@@ -18,6 +20,7 @@ func setup(catalog: Snapshot, ids: PackedInt32Array) -> void:
     var material := ShaderMaterial.new()
     material.shader = preload("res://world/belt_sky.gdshader")
     material.set_shader_parameter("sample_count",catalog_count)
+    material.set_shader_parameter("outer_belt",outer)
     material_override = material
     material.render_priority = -50
     set_detail(true)
@@ -65,7 +68,8 @@ static func orbit_buffer(catalog: Snapshot, ids: PackedInt32Array) -> PackedFloa
 
 func set_detail(full: bool) -> void:
     if multimesh:
-        multimesh.visible_instance_count = catalog_count + (GRAINS if full else 10000)
+        var count := (10000 if full else 3500) if outer else (GRAINS if full else 10000)
+        multimesh.visible_instance_count = catalog_count + count
 
 func refresh(nav: AetherNavigationController, jd: float, local_strength: float, reach: float) -> void:
     if catalog_count == 0:

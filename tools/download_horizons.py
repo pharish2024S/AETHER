@@ -13,7 +13,8 @@ TARGETS = dict(earth=399, moon=301, jupiter=599, io=501, europa=502, ganymede=50
                enceladus=602, tethys=603, dione=604, rhea=605, titan=606,
                hyperion=607, iapetus=608, phoebe=609, ariel=701, umbriel=702,
                titania=703, oberon=704, miranda=705, triton=801, nereid=802,
-               proteus=808, ceres="1;", vesta="4;")
+               proteus=808, ceres="1;", vesta="4;", pluto=999, charon=901, nix=902, hydra=903, kerberos=904, styx=905,
+               eris="136199;", haumea="136108;", makemake="136472;")
 BASE = "https://ssd.jpl.nasa.gov/api/horizons.api"
 
 def collect(date, cache=None):

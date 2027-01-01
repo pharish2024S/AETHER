@@ -140,6 +140,12 @@ class Job:
         var steps := ceili((end_day-start_day)*DAY_SECONDS/cadence_seconds)+1
         return mini(99,roundi(100.0*index/maxi(satellites.size()*steps,1)))
 
+    func timeline() -> Array[Dictionary]:
+        if cancelled or not finished: return []
+        var ordered := _events.duplicate(true)
+        ordered.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return a.peak_day < b.peak_day)
+        return ordered
+
     func results() -> Array[Dictionary]:
         if cancelled or not finished: return []
         _events.sort_custom(func(a: Dictionary,b: Dictionary)->bool:

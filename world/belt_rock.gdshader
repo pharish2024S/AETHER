@@ -3,6 +3,7 @@ render_mode unshaded, cull_back;
 
 uniform sampler2D stone : source_color, filter_linear_mipmap, repeat_enable;
 varying vec3 sun_view;
+uniform bool icy = false;
 varying vec3 tint;
 
 void vertex() {
@@ -14,6 +15,9 @@ void vertex() {
     VERTEX *= 0.92 + 0.13*ridge + 0.07*stone_edge;
     VERTEX.yz *= vec2(0.57+0.32*seed,0.95-0.24*seed);
     tint = mix(vec3(0.78,0.81,0.89),vec3(1.0,0.82,0.67),seed);
+    if (icy) {
+        tint = mix(vec3(0.51,0.76,1.0),vec3(0.9,0.96,1.0),seed);
+    }
     sun_view = mat3(VIEW_MATRIX) * (INSTANCE_CUSTOM.xyz*2.0-1.0);
 }
 

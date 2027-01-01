@@ -1,0 +1,306 @@
+[
+  {
+    "id": "sun-fusion",
+    "subject": "sun",
+    "title": "Energy inside the Sun",
+    "tags": "shine glow power fuel burn light star",
+    "text": "Fusion in the Sun’s core joins hydrogen nuclei to make helium. The energy released helps support the Sun against its own gravity.",
+    "path": "sun/facts/"
+  },
+  {
+    "id": "sun-spots",
+    "subject": "sun",
+    "title": "Sunspots",
+    "tags": "spots patches dark cooler magnetic fields",
+    "text": "Sunspots look dark beside the hotter solar surface. Tangled magnetic fields restrict the flow of heat, so these patches stay cooler than their surroundings.",
+    "path": "sun/sunspots/"
+  },
+  {
+    "id": "sun-wind",
+    "subject": "sun",
+    "title": "Solar wind",
+    "tags": "solar wind particles magnetic field space weather",
+    "text": "The Sun sends a stream of charged particles into space. A fast, dense gust can squeeze Earth’s magnetic field and disturb power systems on the ground.",
+    "path": "sun/what-is-the-solar-wind/"
+  },
+  {
+    "id": "mercury-temperature",
+    "subject": "mercury",
+    "title": "Temperature extremes",
+    "tags": "hot cold night atmosphere heat swing weather",
+    "text": "Mercury has a very thin exosphere and little ability to retain heat overnight. Surface temperatures can reach about 430 °C by day and fall to roughly −180 °C at night.",
+    "path": "mercury/facts/"
+  },
+  {
+    "id": "mercury-ice",
+    "subject": "mercury",
+    "title": "Water ice at the poles",
+    "tags": "frozen polar crater shadow survive",
+    "text": "Even on Mercury, deep craters near the poles have floors that sunlight never reaches. Water ice can persist in these cold traps.",
+    "path": "mercury/facts/"
+  },
+  {
+    "id": "venus-heat",
+    "subject": "venus",
+    "title": "A runaway greenhouse",
+    "tags": "hottest hot warmer temperature mercury heat thick blanket",
+    "text": "Venus is hotter than Mercury despite being farther from the Sun. Its dense atmosphere, rich in carbon dioxide, traps heat in a runaway greenhouse effect.",
+    "path": "venus/facts/"
+  },
+  {
+    "id": "venus-spin",
+    "subject": "venus",
+    "title": "Rotation on Venus",
+    "tags": "backwards backward spin direction day length year sunrise retrograde",
+    "text": "Venus takes about 243 Earth days to spin once, longer than its 225-day orbit. The direction of that spin makes the Sun rise in the west and set in the east.",
+    "path": "venus/facts/"
+  },
+  {
+    "id": "earth-ocean",
+    "subject": "earth",
+    "title": "Earth’s oceans",
+    "tags": "ocean blue planet sea liquid water coverage",
+    "text": "Water covers about 71% of Earth’s surface. Most of that water is in the oceans.",
+    "path": "earth/facts/"
+  },
+  {
+    "id": "earth-air",
+    "subject": "earth",
+    "title": "Air around Earth",
+    "tags": "atmosphere air breathe gas composition made oxygen nitrogen",
+    "text": "Near Earth’s surface, the air is about 78% nitrogen and 21% oxygen. Other gases account for most of the remaining one percent.",
+    "path": "earth/facts/"
+  },
+  {
+    "id": "moon-face",
+    "subject": "moon",
+    "title": "The Moon’s far side",
+    "tags": "same face side tidal lock dark hidden sunlight rotate spin",
+    "text": "The Moon turns once per orbit around Earth, so roughly the same face always points toward us. The far side faces away from Earth and gets sunlight too. The night side changes with the Moon’s phase.",
+    "path": "moon/moon-phases/"
+  },
+  {
+    "id": "moon-phases",
+    "subject": "moon",
+    "title": "Changing lunar phases",
+    "tags": "phases crescent full shape illumination wax wane",
+    "text": "Sunlight usually illuminates half the Moon. As it orbits Earth, we see different fractions of that sunlit half. This changing view gives us the lunar phases.",
+    "path": "moon/moon-phases/"
+  },
+  {
+    "id": "moon-maria",
+    "subject": "moon",
+    "title": "Dark patches on the Moon",
+    "tags": "spots marks plains seas lunar maria basalt surface",
+    "text": "The Moon’s broad dark plains are called maria. Ancient impacts excavated basins that later filled with lava, leaving darker terrain than the surrounding highlands.",
+    "path": "moon/facts/"
+  },
+  {
+    "id": "mars-red",
+    "subject": "mars",
+    "title": "The color of Mars",
+    "tags": "red rusty colour reddish dust orange surface",
+    "text": "Iron in Martian rocks and dust reacts with oxygen and forms rust. Dust on the ground and in the atmosphere gives Mars its reddish appearance.",
+    "path": "mars/facts/"
+  },
+  {
+    "id": "mars-water",
+    "subject": "mars",
+    "title": "Water on Mars",
+    "tags": "ice rivers ancient wet liquid past frozen lakes",
+    "text": "Ancient valleys, deltas and lake deposits indicate that liquid water once flowed on Mars. Much of the water there today is frozen.",
+    "path": "mars/facts/"
+  },
+  {
+    "id": "jupiter-stripes",
+    "subject": "jupiter",
+    "title": "Jupiter’s cloud bands",
+    "tags": "striped stripes bands lines belts zones horizontal colour weather",
+    "text": "Dark cloud belts and lighter zones wrap around Jupiter. Winds in neighboring bands blow in opposite directions, giving the planet its striped appearance.",
+    "path": "jupiter/facts/"
+  },
+  {
+    "id": "jupiter-spot",
+    "subject": "jupiter",
+    "title": "The Great Red Spot",
+    "tags": "storm hurricane size cyclone giant eye",
+    "text": "Jupiter’s Great Red Spot is a long-lived atmospheric storm larger than Earth. It has persisted for hundreds of years.",
+    "path": "jupiter/facts/"
+  },
+  {
+    "id": "jupiter-surface",
+    "subject": "jupiter",
+    "title": "Inside Jupiter",
+    "tags": "land stand ground solid composition made gas surface",
+    "text": "Jupiter is mostly hydrogen and helium. Below its clouds the gas gets denser and gives way to liquid under immense pressure. There is no solid surface to land on.",
+    "path": "jupiter/facts/"
+  },
+  {
+    "id": "saturn-rings",
+    "subject": "saturn",
+    "title": "What makes Saturn’s rings",
+    "tags": "origin formation formed material made composition jewelry halo circle debris",
+    "text": "Saturn’s rings contain countless orbiting pieces of water ice, rock and dust. One possible origin is a moon, asteroid or comet torn apart by Saturn’s gravity. The exact origin remains uncertain.",
+    "path": "saturn/facts/"
+  },
+  {
+    "id": "saturn-hexagon",
+    "subject": "saturn",
+    "title": "Saturn’s hexagon",
+    "tags": "six sided polygon north pole shape winds storm",
+    "text": "A jet stream near Saturn’s north pole traces a six-sided shape in the atmosphere. Voyager images first revealed this hexagon, and Cassini later observed it in detail.",
+    "path": "saturn/facts/"
+  },
+  {
+    "id": "uranus-tilt",
+    "subject": "uranus",
+    "title": "Uranus on its side",
+    "tags": "sideways tilt tilted spin axis seasons extreme rolls knocked",
+    "text": "The spin axis of Uranus tilts about 98 degrees relative to the perpendicular to its orbit. This gives the planet extreme seasons. An early collision is one possible explanation for the tilt.",
+    "path": "uranus/facts/"
+  },
+  {
+    "id": "uranus-color",
+    "subject": "uranus",
+    "title": "Blue-green Uranus",
+    "tags": "teal cyan colour blue methane atmosphere",
+    "text": "Methane in the atmosphere of Uranus absorbs red light. More blue and green light escapes back to space, giving the planet its color.",
+    "path": "uranus/facts/"
+  },
+  {
+    "id": "neptune-wind",
+    "subject": "neptune",
+    "title": "Winds on Neptune",
+    "tags": "fast fastest windy weather storms speed supersonic",
+    "text": "Winds on Neptune can reach about 2,000 kilometers per hour. These supersonic winds whip clouds of frozen methane through its cold atmosphere.",
+    "path": "neptune/facts/"
+  },
+  {
+    "id": "neptune-surface",
+    "subject": "neptune",
+    "title": "Inside Neptune",
+    "tags": "land stand ground solid composition made ice giant surface",
+    "text": "Neptune lacks a solid surface. Its atmosphere merges into a dense, hot fluid containing water, methane and ammonia above a rocky core.",
+    "path": "neptune/facts/"
+  },
+  {
+    "id": "io-volcanoes",
+    "subject": "io",
+    "title": "Io’s volcanic engine",
+    "tags": "volcano volcanoes volcanic volcanism eruption lava active hot tidal heating energy",
+    "text": "Io follows a slightly elliptical path around Jupiter. The changing pull of Jupiter flexes Io, heating its interior and powering intense volcanic activity.",
+    "path": "resource/io-over-jupiter/"
+  },
+  {
+    "id": "europa-lines",
+    "subject": "europa",
+    "title": "Europa’s red lines",
+    "tags": "stripes streaks reddish ridges cracks fractured colour surface",
+    "text": "Tides from Jupiter stress Europa’s icy shell and form long cracks and ridges. Reddish material along them could contain salts from below the ice. Enhanced images exaggerate the color differences.",
+    "path": "missions/europa-clipper/europa-clipper-resources/europas-frozen-surface/"
+  },
+  {
+    "id": "europa-ocean",
+    "subject": "europa",
+    "title": "An ocean beneath Europa",
+    "tags": "subsurface liquid water hidden sea habitat habitable life aliens evidence frozen ocean",
+    "text": "Evidence suggests a salty ocean beneath Europa’s ice shell. Liquid water makes Europa a promising place to investigate habitability. Evidence for an ocean alone cannot establish that life exists there.",
+    "path": "jupiter/moons/europa/"
+  },
+  {
+    "id": "ganymede-magnetism",
+    "subject": "ganymede",
+    "title": "Ganymede’s magnetic field",
+    "tags": "aurora lights magnetic magnetosphere ocean salt water",
+    "text": "Ganymede has its own magnetic field. The way its auroras shift as Jupiter’s magnetic field changes provides evidence for a salty ocean below the ice.",
+    "path": "missions/hubble/hubbles-view-of-ganymede-briefing-materials/"
+  },
+  {
+    "id": "titan-rain",
+    "subject": "titan",
+    "title": "Rain and lakes on Titan",
+    "tags": "methane weather liquid seas rivers clouds cycle puddles water",
+    "text": "On Titan, methane forms clouds and falls as rain. Its rivers, lakes and seas contain liquid hydrocarbons such as methane and ethane. These play a role similar to water on Earth.",
+    "path": "saturn/moons/titan/facts/"
+  },
+  {
+    "id": "titan-air",
+    "subject": "titan",
+    "title": "Titan’s thick air",
+    "tags": "atmosphere gas made nitrogen haze smog",
+    "text": "Titan has a substantial atmosphere made mostly of nitrogen, with some methane. Reactions driven by sunlight help create a thick haze that obscures the surface.",
+    "path": "saturn/moons/titan/facts/"
+  },
+  {
+    "id": "enceladus-jets",
+    "subject": "enceladus",
+    "title": "Enceladus and the E ring",
+    "tags": "plumes geysers shoots spray jets ocean water ice volcano Cassini",
+    "text": "Jets near the south pole of Enceladus spray water vapor and ice grains into space from a subsurface ocean. Escaping particles feed Saturn’s E ring. Cassini sampled this material in flight.",
+    "path": "saturn/moons/enceladus/"
+  },
+  {
+    "id": "triton-orbit",
+    "subject": "triton",
+    "title": "Triton’s backward orbit",
+    "tags": "direction retrograde backward backwards captured capture",
+    "text": "Triton orbits opposite to Neptune’s rotation. This unusual retrograde path suggests Neptune may have captured Triton rather than forming it in place.",
+    "path": "neptune/moons/triton/"
+  },
+  {
+    "id": "ceres-bright",
+    "subject": "ceres",
+    "title": "Bright spots on Ceres",
+    "tags": "white shiny dots patches crater salts salt brine reflective Dawn",
+    "text": "Dawn imaged striking bright deposits in Occator Crater on Ceres. Salty liquid may have risen from below the surface and left reflective salts behind as the water disappeared.",
+    "path": "photojournal/occator-on-ceres-limb/"
+  },
+  {
+    "id": "ceres-belt",
+    "subject": "ceres",
+    "title": "Ceres in the main belt",
+    "tags": "dwarf planet location asteroid belt Dawn",
+    "text": "Ceres orbits between Mars and Jupiter in the main asteroid belt. It is the inner solar system’s only dwarf planet and was the first dwarf planet visited by a spacecraft.",
+    "path": "dwarf-planets/ceres/facts/"
+  },
+  {
+    "id": "pluto-ice",
+    "subject": "pluto",
+    "title": "Ice on Pluto",
+    "tags": "cold frozen methane nitrogen surface mountains frost",
+    "text": "Water ice forms mountains on Pluto, where it is cold enough to behave like solid rock. Nitrogen and methane ices also cover parts of the surface.",
+    "path": "dwarf-planets/pluto/facts/"
+  },
+  {
+    "id": "asteroids-belt",
+    "subject": "asteroids",
+    "title": "The main asteroid belt",
+    "tags": "asteroids rocky debris leftover formation location belt",
+    "text": "Most known asteroids orbit the Sun between Mars and Jupiter. These rocky remnants date back to the formation of the solar system.",
+    "path": "solar-system/asteroids/facts/"
+  },
+  {
+    "id": "kuiper-belt",
+    "subject": "kuiper",
+    "title": "Beyond Neptune",
+    "tags": "Kuiper belt location distant icy objects leftovers formation",
+    "text": "The Kuiper Belt is a broad region of icy objects beyond Neptune. It includes Pluto and preserves material left over from the formation of the planets.",
+    "path": "solar-system/kuiper-belt/facts/"
+  },
+  {
+    "id": "oort-cloud",
+    "subject": "oort",
+    "title": "The proposed Oort Cloud",
+    "tags": "Oort cloud evidence observed spherical shell location long period comets",
+    "text": "The Oort Cloud is a proposed distant shell of icy bodies around the solar system. Long-period comets arriving from many directions are indirect evidence for it. Individual members there have yet to be observed directly.",
+    "path": "solar-system/oort-cloud/facts/"
+  },
+  {
+    "id": "comets-tails",
+    "subject": "comets",
+    "title": "Two tails on a comet",
+    "tags": "comets tail direction ice dust gas glow",
+    "text": "As a comet nears the Sun, its ice turns into gas and releases dust. Sunlight pushes the dust into one tail, while the solar wind sweeps charged gas into a separate ion tail.",
+    "path": "solar-system/comets/facts/"
+  }
+]

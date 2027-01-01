@@ -2,12 +2,17 @@ shader_type spatial;
 render_mode unshaded, cull_back;
 #include "res://world/ring_profile.gdshaderinc"
 
+uniform bool cinema = false;
 uniform sampler2D surface_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform bool detailed = true;
 uniform bool rocky = false;
 uniform bool ringed = false;
 uniform vec3 haze = vec3(0.0);
 uniform float phase = 0.0;
+
+#include "res://world/weather.gdshaderinc"
+
+uniform bool enhanced = false;
 
 void fragment() {
     vec3 axis_scale = vec3(1.0, polar_ratio, 1.0);
@@ -17,11 +22,17 @@ void fragment() {
     float mu = dot(normal_local, local_sun);
     vec2 coord = UV;
     bool close_up = detailed && length(fwidth(p)) < 0.055;
-    if (!rocky && close_up) {
+    if (!rocky && close_up && !cinema) {
         // Slight differential drift, illustrative rather than measured winds.
         coord.x += 0.007 * sin(phase + p.y * 17.0) * cos(p.y * 9.0);
     }
     vec3 base = texture(surface_map, coord).rgb;
+    if (cinema && close_up && !rocky) {
+        base = storm_color(coord,false);
+    } else if (enhanced && close_up) {
+        vec3 broad = texture(surface_map,coord,1.3).rgb;
+        base = clamp(base+clamp((base-broad)*0.36,vec3(-0.04),vec3(0.04)),0.0,1.0);
+    }
     float diffuse = mu;
     if (rocky && close_up) {
         vec2 texel = 1.0 / vec2(textureSize(surface_map, 0));
@@ -42,5 +53,25 @@ void fragment() {
     float direct = smoothstep(-0.065, 0.13, mu) * transmission;
     float light = mix(0.15, 1.045, pow(max(diffuse, 0.0), 0.66));
     float rim = pow(1.0 - min(facing, 1.0), 3.2);
+    if (enhanced && !rocky) {
+        // A soft limb darkens the cloud deck as its projected depth grows.
+        light *= mix(0.76,1.0,sqrt(clamp(facing,0.0,1.0)));
+    }
     ALBEDO = base * (0.036 + light * direct) + haze * rim * smoothstep(-0.22, 0.55, mu) * transmission;
+    if (cinema && close_up) {
+        float limb = 1.0-clamp(facing,0.0,1.0);
+        float air = smoothstep(-0.17,0.45,mu)*transmission;
+        if (rocky) {
+            float ls = max(mu,0.0)/(max(mu,0.0)+facing+0.04);
+            ALBEDO += base*ls*0.18+0.43*haze*limb*limb*air;
+        } else {
+            ALBEDO *= 1.0-0.22*limb*limb;
+            ALBEDO += 0.53*haze*limb*limb*air;
+            if (ringed) {
+                // Faint, warm light reflected onto the planet by the rings.
+                float equator = exp(-abs(p.y)*4.0);
+                ALBEDO += vec3(0.16,0.123,0.080)*equator*(1.0-direct);
+            }
+        }
+    }
 }

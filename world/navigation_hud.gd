@@ -3,6 +3,7 @@ class_name AetherNavigationHUD
 
 const Navigation = preload("res://world/navigation_controller.gd")
 var controller: AetherNavigationController
+var graphics_text := ""
 var diagnostics_visible := false
 
 func setup(navigation_controller: AetherNavigationController) -> void:
@@ -39,6 +40,7 @@ func refresh() -> void:
             Navigation.format_distance(controller.target_surface_distance_km),
             Navigation.format_speed(controller.current_speed_km_s), controller.last_displacement_km,
             projection, controller.render_scale_km, Engine.get_frames_per_second()]
+        text += "\n" + graphics_text
 
 func toggle_diagnostics() -> void:
     diagnostics_visible = not diagnostics_visible

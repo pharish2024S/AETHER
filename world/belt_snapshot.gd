@@ -3,6 +3,7 @@ extends RefCounted
 const Math = preload("res://world/orbital_math.gd")
 const FILE := "res://assets/nasa/belt.json"
 const AU := 149597870.7
+var source_file := FILE
 var names: Array[String] = []
 var orbits: Array[Dictionary] = []
 var points := PackedVector3Array()
@@ -15,7 +16,7 @@ var last_mars
 func ensure_elements() -> void:
     if not orbits.is_empty():
         return
-    var data = JSON.parse_string(FileAccess.get_file_as_string(FILE))
+    var data = JSON.parse_string(FileAccess.get_file_as_string(source_file))
     if not data is Dictionary or data.get("fields",[]) != ["spkid","full_name","a","e","i","om","w","ma","epoch","n"]:
         return
     for row in data.get("data",[]):

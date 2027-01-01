@@ -1,6 +1,12 @@
-# AETHER Observatory • Explorer 1.8-preview
+# AETHER Observatory • Explorer 2.3-preview
 
 A Godot 4.8 Solar System explorer with two clocks. The sandbox starts at Jupiter with four moons and a synthetic transit search. The observatory uses a day of NASA/JPL Horizons positions. Both work offline without an account, API key or Python installation.
+
+## Beyond Neptune
+
+Press **B → Outer**. Select Pluto, Haumea, Makemake or Eris, then **Fly**. Watch for the cool blue band on the way out. Open **M → Pluto** for Charon, Styx, Nix, Kerberos and Hydra. In JPL mode, try **/** and ask ATLAS “Explore the Kuiper Belt”, “Compare Pluto and Charon” or “Fly to the smaller one” after the comparison.
+
+The [outer map](docs/map.md) uses a sample of 2,476 trans-Neptunian objects. The flight view exaggerates object sizes for visibility. The bundled JPL positions cover one day. The map time lapse and sandbox use orbital estimates.
 
 ## Explorer controls
 
@@ -8,7 +14,7 @@ A Godot 4.8 Solar System explorer with two clocks. The sandbox starts at Jupiter
 
 The observatory pauses at the end of the bundled day. **Replay** restarts that day at your current destination. **Reset** goes back to Earth. Switch to the sandbox with **N**.
 
-## Ask ATLAS • offline preview
+## Ask ATLAS • 2.3 preview
 
 Press **/** or choose **Ask ATLAS** in the JPL observatory. The chat holds the clock and stops manual motion while you type. Press **Enter** to send and **Esc** to close. Try these conversations.
 
@@ -17,7 +23,57 @@ Press **/** or choose **Ask ATLAS** in the JPL observatory. The chat holds the c
 - **Show me the best eclipse** scans all flyable moons, ranks the results and pauses at the best sampled peak automatically. Use **Cancel** during the scan or close the panel to stop it.
 - **Where am I?** reports the nearest body and selected destination. **Fly to Titan** uses the existing camera controls. **X** still stops a flight.
 
-The preview recognizes specific phrases. It runs locally without a language model or network call. The history and last comparison stay in memory until you leave JPL mode. Eclipse searches cover the remainder of the bundled UT day at two-minute intervals. Results estimate how much of the Sun a parent blocks at a moon’s center. Short events can be missed. ATLAS ranks coverage first, then duration within the search window. A new search is needed if the clock changes before you view the result.
+### Use Tools and combine actions
+
+Open **Tools** for camera controls, time, maps, star labels, the solar disk and eclipse searches. The same controls work through chat. Try **Show me what’s beyond Neptune**, **Slow everything down**, or **Show me the sunny side**. Zoom and lighting controls require orbit view.
+
+- **Compare Europa and Titan** → **Fly me to the larger one**. “Fly to”, “fly me to” and “take me to” use the same comparison. Or type **Compare Europa and Titan then fly me to the larger one** in one message.
+- **Bring me closer to Saturn** previews a flight and zoom. **Take me through the asteroid belt** from Earth plans a crossing toward Jupiter and frames the belt. ATLAS checks that the flight actually crosses the belt.
+- **Find an eclipse around Jupiter, slow down time, and return me to Earth when it's over.** Choose **Start plan**. ATLAS searches for a complete event remaining in the JPL day, frames the moon just before the eclipse, plays through the estimated end and flies to Earth. If there is no complete event, ATLAS stays put. Slow playback can take several minutes. Use **]** to speed it up.
+- Type **then** between supported actions to preview up to six steps. Combine comparisons, flights, zoom, day side, star labels, belt framing and clock controls. Maps and the moon directory open separately. ATLAS can only perform registered actions. Check the preview and press **Start plan** or type **Cancel**. A failed step cancels the rest. **Activity** records progress.
+- Press **X** in the flight view or choose **Stop plan** in chat to take over. **Undo** restores the camera and clock from before a flight, view adjustment, clock change or completed plan. Up to eight views are kept for this JPL session. Stars, saved places and watches are separate.
+
+### Try the copilot
+
+- **What is Jupiter’s largest moon?** → **Save it** → **Fly there**. ATLAS checks the moons with usable position data. **Memory** lists saved destinations, stored as IDs in `user://atlas_places.json`. Remove individual places there or type **Forget Ganymede**.
+- **Give me a tour of Saturn’s moons** → **Start tour**. Each next stop is the closest remaining eligible body by center distance at planning time, up to four stops. The tour waits eight seconds after each arrival. Open chat to hold at a stop. Press **X** to interrupt. Try **Tour saved**, **Tour outer**, or **Tour Io, Europa and Titan**.
+- **Watch eclipses around Jupiter** → **Esc**. The watch runs while the observatory is open. **Activity** records alerts, and **Discoveries** shows the estimated timeline. Choose a peak to inspect it. The watch never jumps the clock itself. Type **Stop watching** to end it. Rewinding recomputes the watch. Leaving JPL or reaching the last sample ends it.
+- **Find the next eclipse around Jupiter and take me there** scans in peak-time order and frames the result. **Surprise me** ranks events and waits for you to choose **Show it**. Closing chat cancels an unfinished one-time scan.
+- **Why does the Moon have phases?** estimates the fraction of the visible disk lit by the Sun using the phase angle at the Moon. See [NASA’s guide to phases](https://science.nasa.gov/moon/moon-phases/). **What if Earth were where Jupiter is?** estimates sunlight and the length of a circular orbit without changing the simulation.
+
+The observatory tools work offline. Eclipse searches cover the remainder of the bundled UT day at two-minute intervals. Results estimate how much of the Sun a parent blocks at a moon’s center. Short events can be missed. By default, ATLAS ranks coverage first, then duration within the search window. A new search is needed if the clock changes before you view the result.
+
+### Expand the local science library
+
+From the project root, run `python tools/atlas_import.py` with Python 3.10+ and an internet connection. This takes a few minutes. Launch or restart AETHER, open **/** in JPL mode and type **library**. Try **What is an event horizon?**, **What is a neutron star?** or **What is a habitable zone?** The archive works offline after the import. For more flexible wording, install `all-minilm` with Ollama, enable Local AI and run `python tools/atlas_import.py --offline` to fill missing vectors.
+
+For daily checks, run `python tools/atlas_import.py --watch` in a separate terminal. Stop it with Ctrl+C. See [source limits, update options and verification](docs/research.md). The importer never changes the observatory clock.
+
+### Ask a science question
+
+Press **/** in JPL mode and ask **Why does Saturn have rings?** ATLAS searches 38 built-in notes and any NASA Science articles you import. With AI off, it shows the closest notes and links. With Local AI on, Qwen3 can summarize those notes. Click **Read note** to check the wording offline. Clicking the **NASA** title opens the original page in your browser and needs internet access.
+
+- Try **Why is Io so volcanic?**, **What are Titan’s lakes made of?** or **Why is it red?** while looking at Mars.
+- **Research why the Moon has phases** searches notes. **Why does the Moon have phases?** still gives the current simulated illumination. The **research** prefix always requests reading, even if the rest of the message resembles a flight command.
+- When no note matches, try a narrower topic. **Ask** followed by a question requests an explicitly unsourced answer from Local AI. A generated answer can contain mistakes even with a source link.
+
+For optional semantic search, run `ollama pull all-minilm` once. With Local AI on, **Hybrid search** combines similarity in meaning with keyword relevance. **Keyword search** works with Qwen3 alone. Neither path needs a paid service. See [how retrieval works](docs/research.md).
+
+### Optional local conversation
+
+Install [Ollama for Windows](https://ollama.com/download/windows), start Ollama and run `ollama pull qwen3:1.7b` once. The [model](https://ollama.com/library/qwen3:1.7b) is a separate download. In ATLAS, click **AI off** to enable it for this session. Ask “Why does Saturn have rings?” or “Could you point the ship toward Neptune?”. If Ollama is unavailable the built-in commands still work. Click **Local AI on** to turn it off and clear the model’s short conversation memory.
+
+**Choose a viewpoint.** In orbit, ask for the hemisphere in shadow, a half-lit view, the side that faces a moon’s planet, or a relative turn in degrees. If AI is off and ATLAS cannot parse the request, choose **Enable Local AI and retry** to send it to Ollama on this PC. The model selects a reference and an angle for the current body. Review the proposal, adjust it if needed and choose **Start plan**. Open **Tools → Choose a viewing angle** for the same controls without Ollama.
+
+- **Sun** measures the angle from the direction of the Sun. At 0° the camera faces the illuminated hemisphere, at 90° the terminator crosses the disk and at 180° you see the night side. The displayed fraction assumes a distant observer and a spherical body without eclipses. The night side may appear almost black.
+- A **moon’s parent** is a separate reference. For the Moon, 180° from Earth shows the far side regardless of sunlight. **Current view** turns from your current camera position. The move preserves zoom and simulation time. Use **Undo** to restore the original view.
+- The proposal is a single viewpoint for the current target at the current simulation time. Check the target in the preview. The camera does not keep tracking the reference as time advances. For another body, fly there first.
+
+Direct commands such as **Fly to Mars** still run immediately. For other wording, the optional model can suggest a single supported action, including camera and time adjustments. The app requires confirmation. It uses a named target or a remembered target for a follow-up such as “it”. Model explanations are labeled and can contain mistakes. They cannot execute commands. Research summaries use a separate read-only channel. Use the built-in tools for measurements and the data window shown in AETHER.
+
+With Local AI enabled, research sends the question and up to two notes to local Ollama. Other AI requests can include selected catalog facts and up to three recent unsourced exchanges. These requests go to `127.0.0.1:11434`. It uses two inference threads and releases its keep-alive after 90 seconds. Closing chat cancels a pending request. Chat history and activity stay in memory for the current JPL session. Only explicitly saved places persist across launches. The app does not run a background service after exit.
+
+After importing in Godot, run `python tools/verify.py` for offline tests. With Ollama running, `godot --headless --script tools/atlas_smoke.gd` runs 13 checks, including a flight and a clock change that must wait for confirmation. Use the Godot console executable in place of `godot` if needed.
 
 ## Fly through the main belt
 
@@ -31,11 +87,11 @@ The distant band is an enhanced visualization with illustrative grains between c
 
 Press **B** to open the solar system map; its independent orbital estimate starts automatically at five simulated days per second. Press **R** for a 58° tilt or right-drag to rotate. Press **Space** to pause or resume, and **Reset** to return to the original instant. Select the Sun, a planet, **Ceres** or **Vesta** and fly there even while the estimate is moving. Choose **Main belt** to inspect a sample of 3,000 JPL objects. **Locate nearest** continuously ranks the sample against the displayed three-dimensional Mars position. Ceres and Vesta use bundled NASA/JPL Horizons states and documented Dawn surface products; the remaining sampled belt objects stay inspection-only. See [map controls and data limits](docs/map.md).
 
-## Moon directory in 1.6
+## Moon directory
 
 Press **M** or click **Moons** in the main explorer. Type **Titan** and press **Enter** to fly to the selected result. Try **Saturn** with **Flyable only** or search a designation such as **S/1979 J2**. **Esc** returns without flying. The directory stops manual motion and holds the simulation clock while open.
 
-The offline snapshot lists 461 moons, including Earth’s Moon and the Pluto system. You can fly to 26. The remaining 435 entries provide discovery information. See [data and artwork credits](docs/moons.md).
+The offline snapshot lists 461 moons, including Earth’s Moon and the Pluto system. You can fly to 31. The remaining 430 entries provide discovery information. See [data and artwork credits](docs/moons.md).
 
 ## Developing with Codex
 
@@ -48,6 +104,38 @@ Use **F4** to set the 3D resolution from 70% to 100%. The HUD retains its origin
 Short movement taps integrate acceleration and braking over each frame. The wheel respects fractional trackpad events when provided by the device. Mouse and scroll sensitivity now apply to orbit and free flight. Opening F4 stops manual movement. Close it with **F4** or **Esc**, then release any held movement keys before flying. **X** still stops instantly.
 
 Very small objects skip mesh and lighting updates once their projected diameter falls below about 0.3 pixels. The selected destination remains active. The simulation still tracks every object for navigation and eclipse geometry.
+
+### Adaptive graphics
+
+Try `.\Start-AETHER.cmd adaptive` for one launch. To make it the default, start normally and turn on **Adaptive graphics** in **F4**. Turn it off to restore your saved manual settings, or launch once with `.\Start-AETHER.cmd manual`.
+
+Adaptive mode draws the interface at window resolution and starts the 3D view near 1200 × 750. It aims for 60 FPS. Each step up takes about seven seconds of smooth frames. Slower frames reduce the resolution and can disable extra shading. After a drop, the controller waits at least 40 seconds before trying to increase quality again. The nominal 3D range is 840 × 525 to 2400 × 1500, subject to window size and engine limits. At 100% and above, look for cloud shadows on Earth and smoother ring detail on Saturn.
+
+Use **F3** to watch the current 3D resolution, FPS and p95 frame time during flight or in orbit. Check performance with the window maximized and ATLAS in use. Sampling pauses while settings are open or the window loses focus. The standard benchmark still compares the original fixed presets.
+
+### Cinema lighting
+
+Run `.\Start-AETHER.cmd cinema` to try Cinema for one session. In a normal launch, turn on **Adaptive graphics** and then **Cinema** in **F4** to save your choice. Use `.\Start-AETHER.cmd adaptive` to try the previous adaptive setting for one session. The manual and benchmark launches do not activate Cinema.
+
+In the JPL explorer, orbit Earth until you can see the boundary between day and night. Look for illuminated cities behind clouds and a thin rim of daylight over the horizon. Try the Moon at a low sun angle for crater shadows, Saturn for ring transparency, and the Sun for coronal streamers. Press **H** to hide the controls. **F3** shows the active quality. If sustained slow frames push the resolution below 100%, the controller sets Cinema on hold and restores the normal maps and lighter shaders. It can resume Cinema automatically as frame times improve. The first use loads the extra maps, which stay cached until exit to avoid repeated loading during flight.
+
+The extra textures ship in the patch. The source images are composites from different dates. Clouds drift for illustration and do not represent current weather. Shading, city glow, lunar terrain self-shadowing, ring transmission and solar streamers are visual approximations. They do not change the orbit or eclipse calculations.
+
+- **Daylight** · NASA Earth Observatory, Reto Stöckli, NASA GSFC. [Blue Marble Next Generation, December 2004 with topography](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/), resized from 5400 × 2700 to 4096 × 2048.
+- **Clouds** · NASA Earth Observatory, Reto Stöckli, NASA GSFC. [The Blue Marble (2002)](https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/), 2048 × 1024 cloud composite.
+- **Night lights** · NASA Earth Observatory, [Black Marble 2016](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/), 3600 × 1800 color composite from Suomi NPP VIIRS.
+
+### Weather in Cinema
+
+Fly to Jupiter in the JPL explorer and zoom toward the Great Red Spot. Look for rotating filaments inside the oval and opposing drift in adjacent bands. On Venus, Saturn, Uranus and Neptune, the existing maps carry progressively different amounts of fine cloud texture. Fly to the Sun and orbit around its edge to see arches above the surface. **Space** freezes the motion and the speed controls change its pace.
+
+These are accelerated illustrations tied to the simulation clock. Local winds and plasma are synthetic. JPL positions, eclipse estimates and the separately dated solar imager are unchanged. The Sun uses one observed disk folded over both hemispheres. Motion and color do not reconstruct current conditions or the invisible hemisphere.
+
+- **Jupiter** · [Cassini cylindrical mosaic, PIA07782](https://science.nasa.gov/photojournal/cassinis-best-maps-of-jupiter-cylindrical-map/), NASA/JPL/Space Science Institute. The map is cropped to 3600 × 1800. The storm rotates in a local ellipse. Staggered backtraces move cloud structure through a velocity field of zonal jets and smaller eddies.
+- **Sun** · [The Active Region Trio, October 2011](https://svs.gsfc.nasa.gov/3923/), NASA Goddard Scientific Visualization Studio, Tom Bridgman, SDO/AIA 171 Å. The 4096 × 4096 red channel of frame SDO_SDO3energized.02500.jpg drives false-color emission. Animated cells and 210 arches in one mesh illustrate plasma motion. The loops are anchored to the model and hidden behind the solar disk by depth testing.
+- **Procedural textures** · The offline generator in `art/weather.cpp` builds periodic wind, tracer and cell maps. It transports dye for 56 steps along a prescribed flow. The game samples the saved maps with mipmaps and needs no C++ toolchain. It does not run a fluid or magnetic field solver.
+
+Use **F3** during ordinary exploration to assess the new effects. The regular flight benchmark runs with Cinema disabled. Adaptive quality hides the arches and restores the original Jupiter and Sun textures below 100%. The extra textures remain cached for the session. Launch with `adaptive` to avoid loading them entirely.
 
 ### Compare settings on your laptop
 
@@ -65,7 +153,7 @@ Keep the window in the foreground. Each pass warms up for two seconds, then orbi
 
 Launch **Start-AETHER.cmd**, then click **Saturn** on the left and let the flight finish. Press **H** to hide the interface. Right-drag to bring the rings edge-on, then press **V** to return to the sunlit view. The rings follow Saturn’s tilted equator and cast shadows in both directions.
 
-The main view has 37 destinations across both clocks. Fourteen have direct shortcuts, all 26 moons are available through the directory, and the system map enables flights to Ceres and Vesta. New planet and asteroid flights curve into view on the sunlit side. Saturn gets a wider frame for its rings. The **T** lesson remains a separate Earth, Moon and Sun simulation.
+The main view has 46 destinations across both clocks. Fourteen have direct shortcuts, all 31 flyable moons are available through the directory, and the system map enables flights to Ceres, Vesta and four outer dwarf planets. New planet and asteroid flights curve into view on the sunlit side. Saturn gets a wider frame for its rings. The **T** lesson remains a separate Earth, Moon and Sun simulation.
 
 ## Observatory controls
 
@@ -92,16 +180,16 @@ Earth blends day and night composites, drifting clouds, ocean highlights and a t
 
 ### Data and reproducibility
 
-The [Horizons API](https://ssd-api.jpl.nasa.gov/doc/horizons.html) supplied heliocentric position and velocity samples for all eight planets, 26 moons, Ceres and Vesta. The Sun is the origin. The answers are interpolated between hourly samples. ATLAS compares the four moon shadow axes every two minutes and chooses the one closest to Jupiter's center among samples that intersect its sphere. The reported time is an estimate from this search. Precise contact times and visibility from a particular location on Earth require additional calculations.
+The [Horizons API](https://ssd-api.jpl.nasa.gov/doc/horizons.html) supplied heliocentric position and velocity samples for all eight planets, 31 moons, Ceres, Vesta, Pluto, Haumea, Makemake and Eris. The Sun is the origin. The answers are interpolated between hourly samples. ATLAS compares the four moon shadow axes every two minutes and chooses the one closest to Jupiter's center among samples that intersect its sphere. The reported time is an estimate from this search. Precise contact times and visibility from a particular location on Earth require additional calculations.
 
-To replace the bundled day, close the project and run `python tools/download_horizons.py 2026-12-27` with your preferred date, or omit the date for the current UTC day. This optional step needs Python 3.10+ and internet. The downloader records each query and replaces `assets/nasa/horizons.json` after validating all 36 responses. Reopen the project. Some days have no crossing. When exporting, include `assets/nasa/*.json` in the export preset's non-resource file filter.
+To replace the bundled day, close the project and run `python tools/download_horizons.py 2026-12-27` with your preferred date, or omit the date for the current UTC day. This optional step needs Python 3.10+ and internet. The downloader records each query and replaces `assets/nasa/horizons.json` after validating all 45 responses. Reopen the project. Some days have no crossing. When exporting, include `assets/nasa/*.json` in the export preset's non-resource file filter.
 
 ## First run on Windows
 
 1. Open the folder containing this branch’s `project.godot` and `observatory.tscn`. If you downloaded the repository ZIP, extract it first.
 2. Use [Godot 4.8 for Windows x86_64](https://godotengine.org/download/windows/). Double-click **Start-AETHER.cmd** to import and run the source in this folder. It checks the `GODOT4` environment variable for the full executable path and then tries the standard extracted 4.8 folder in Downloads. It does not require a packaged game.
-3. Alternatively, import this folder’s `project.godot` in Godot, open **AETHER Observatory - Solar System 1.8-preview** and press **F5**. Running the individual `main.tscn` scene with F6 opens the legacy sandbox.
-4. Check for **OBSERVATORY 1.8-preview** under the logo and Earth in the center. Click the game window for keyboard control.
+3. Alternatively, import this folder’s `project.godot` in Godot, open **AETHER Observatory - Solar System 2.3-preview** and press **F5**. Running the individual `main.tscn` scene with F6 opens the legacy sandbox.
+4. Check for **OBSERVATORY 2.3-preview** under the logo and Earth in the center. Click the game window for keyboard control.
 5. Press **N** to enter the Jupiter sandbox. Look for **7 matches / 30 days**. Press **1** for Io and Callisto on simulation day 1 at 19:30. Press **P** to replay their crossing from the beginning. It stops automatically. Use **Home** at any time to restart.
 
 The default viewport is 1200 × 750 and uses Compatibility rendering. For a smaller window without changing the HUD use the window override settings. To monitor performance, open the Godot debugger's Monitors tab while running.
